@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { KeyRound, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { SkillBridgeLogo } from "@/components/brand/SkillBridgeLogo";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import { AmbientHeroBackground } from "@/components/ui/AmbientHeroBackground";
+import { ThemeToggleButton } from "@/components/theme/ThemeToggleButton";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -40,8 +42,12 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
+    <div className="relative min-h-screen bg-background flex items-center justify-center px-4 py-12 overflow-hidden">
+      <AmbientHeroBackground />
+      <div className="absolute top-5 right-5 z-20">
+        <ThemeToggleButton showLabel />
+      </div>
+      <div className="relative z-10 w-full max-w-md space-y-6">
         <div className="flex flex-col items-center">
           <Link href="/">
             <SkillBridgeLogo size="lg" />

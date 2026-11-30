@@ -1,54 +1,59 @@
 @import "tailwindcss";
 
 :root {
-  --background: #101713;
+  --background: #0a100d;
   --foreground: #f2f6f3;
-  --card: #16201b;
+  --card: #111a15;
   --card-foreground: #f2f6f3;
-  --popover: #101713;
+  --popover: #0e1612;
   --popover-foreground: #f2f6f3;
   --primary: #10b981;
   --primary-hover: #059669;
-  --primary-foreground: #062118;
-  --secondary: #1d2a23;
+  --primary-foreground: #052016;
+  --secondary: #18251e;
   --secondary-foreground: #e6efe9;
-  --muted: #1d2a23;
-  --muted-foreground: #94a59b;
+  --muted: #18251e;
+  --muted-foreground: #9db0a5;
   --accent: #087f5b;
   --accent-foreground: #ffffff;
   --success: #16845b;
   --warning: #d99b26;
   --destructive: #e0524b;
   --destructive-foreground: #ffffff;
-  --border: #26362d;
-  --input: #26362d;
+  --border: #23352b;
+  --input: #23352b;
   --ring: #10b981;
   --radius: 0.75rem;
+  --grid-line-major: rgba(16, 185, 129, 0.17);
+  --grid-line-minor: rgba(16, 185, 129, 0.055);
 }
 
-.light-theme {
-  --background: #f7f8f5;
-  --foreground: #202820;
+:root.light-theme,
+body.light-theme {
+  --background: #f5f7f5;
+  --foreground: #141d17;
   --card: #ffffff;
-  --card-foreground: #202820;
+  --card-foreground: #141d17;
   --popover: #ffffff;
-  --popover-foreground: #202820;
-  --primary: #087f5b;
-  --primary-hover: #066749;
+  --popover-foreground: #141d17;
+  --primary: #059669;
+  --primary-hover: #047857;
   --primary-foreground: #ffffff;
-  --secondary: #eef2ee;
-  --secondary-foreground: #202820;
-  --muted: #eef2ee;
-  --muted-foreground: #69746c;
+  --secondary: #e8eeea;
+  --secondary-foreground: #141d17;
+  --muted: #eaf0ec;
+  --muted-foreground: #48594f;
   --accent: #10b981;
   --accent-foreground: #ffffff;
-  --success: #16845b;
+  --success: #0f766e;
   --warning: #b7791f;
   --destructive: #c2413a;
   --destructive-foreground: #ffffff;
-  --border: #e1e7e1;
-  --input: #dce3dc;
-  --ring: #087f5b;
+  --border: #cfdcd3;
+  --input: #c6d5cb;
+  --ring: #059669;
+  --grid-line-major: rgba(5, 150, 105, 0.14);
+  --grid-line-minor: rgba(5, 150, 105, 0.05);
 }
 
 @theme inline {

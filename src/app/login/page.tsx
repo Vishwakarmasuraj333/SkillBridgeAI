@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, AlertCircle, Loader2, ShieldAlert } from "lucide-react";
 import { SkillBridgeLogo } from "@/components/brand/SkillBridgeLogo";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import { AmbientHeroBackground } from "@/components/ui/AmbientHeroBackground";
+import { ThemeToggleButton } from "@/components/theme/ThemeToggleButton";
 
 const OAUTH_MESSAGES: Record<string, string> = {
   google_unconfigured:
@@ -71,8 +73,12 @@ function LoginForm() {
     : "/api/auth/google";
 
   return (
-    <div className="flex min-h-screen bg-background items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-      <div className="w-full max-w-md space-y-8">
+    <div className="relative flex min-h-screen bg-background items-center justify-center px-4 py-12 sm:px-6 lg:px-8 overflow-hidden">
+      <AmbientHeroBackground />
+      <div className="absolute top-5 right-5 z-20">
+        <ThemeToggleButton showLabel />
+      </div>
+      <div className="relative z-10 w-full max-w-md space-y-8">
         <div className="flex flex-col items-center">
           <Link href="/" className="hover:opacity-90">
             <SkillBridgeLogo size="lg" />

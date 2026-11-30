@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, Sun, Moon, ArrowRight } from "lucide-react";
+import { Menu, X, ArrowRight } from "lucide-react";
 import { SkillBridgeLogo } from "@/components/brand/SkillBridgeLogo";
-import { useTheme } from "@/components/theme/ThemeProvider";
+import { ThemeToggleButton } from "@/components/theme/ThemeToggleButton";
 
 const NAV_LINKS = [
   { href: "/features", label: "Features" },
@@ -18,7 +18,6 @@ const NAV_LINKS = [
 
 export function PublicNavbar() {
   const pathname = usePathname();
-  const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -64,18 +63,7 @@ export function PublicNavbar() {
         </nav>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => toggleTheme(false)}
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="p-2 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-4 w-4 text-amber-400" />
-            ) : (
-              <Moon className="h-4 w-4 text-primary" />
-            )}
-          </button>
+          <ThemeToggleButton />
 
           <Link
             href="/login"
