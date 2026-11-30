@@ -1,6 +1,7 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { templatesList } from "@/components/resume-templates/templates";
@@ -32,9 +33,12 @@ export async function GET(
     }
 
     return NextResponse.json({ success: true, document: builderDoc });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Retrieve document error:", error);
-    return NextResponse.json({ error: error.message || "Failed to retrieve document." }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to retrieve document." },
+      { status: 500 }
+    );
   }
 }
 
@@ -49,7 +53,16 @@ export async function PATCH(
     }
 
     const { id } = await params;
-    const body = await req.json();
+    const body = (await req.json()) as {
+      title?: string;
+      templateId?: string;
+      templateType?: string;
+      structuredData?: Prisma.InputJsonValue;
+      sectionOrder?: Prisma.InputJsonValue;
+      htmlSnapshot?: string;
+      saveVersion?: boolean;
+      versionNote?: string;
+    };
 
     const builderDoc = await prisma.resumeBuilderDocument.findFirst({
       where: { id: id, userId: user.id },
@@ -65,8 +78,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Resume builder document not found." }, { status: 404 });
     }
 
-    // Only allow updating title, templateId, templateType, structuredData, htmlSnapshot
-    const dataToUpdate: any = {};
+    const dataToUpdate: Prisma.ResumeBuilderDocumentUpdateInput = {};
     if (body.title !== undefined) dataToUpdate.title = body.title;
     if (body.templateId !== undefined) {
       dataToUpdate.templateId = body.templateId;
@@ -102,7 +114,6 @@ export async function PATCH(
       });
     }
 
-    // Create ActivityLog entry
     await prisma.activityLog.create({
       data: {
         userId: user.id,
@@ -113,9 +124,12 @@ export async function PATCH(
     });
 
     return NextResponse.json({ success: true, document: updated });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Update document error:", error);
-    return NextResponse.json({ error: error.message || "Failed to update document." }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to update document." },
+      { status: 500 }
+    );
   }
 }
 
@@ -133,12 +147,6 @@ export async function DELETE(
 
     const builderDoc = await prisma.resumeBuilderDocument.findFirst({
       where: { id: id, userId: user.id },
-      include: {
-        versions: {
-          orderBy: { versionNumber: "desc" },
-          take: 15,
-        },
-      },
     });
 
     if (!builderDoc) {
@@ -150,8 +158,11 @@ export async function DELETE(
     });
 
     return NextResponse.json({ success: true, message: "Document deleted successfully." });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Delete document error:", error);
-    return NextResponse.json({ error: error.message || "Failed to delete document." }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to delete document." },
+      { status: 500 }
+    );
   }
 }

@@ -77,15 +77,18 @@ export async function POST(req: Request) {
       text = extraction.text;
       method = extraction.method;
       console.log("[EXTRACT] final method", method);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn("Automated resume extraction failed:", err);
-      
+
+      const extErr = err instanceof ExtractionError ? err : null;
+      const errMsg = err instanceof Error ? err.message : String(err);
       const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-      const isImage = file.type.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(file.name.toLowerCase());
-      
+      const isImage =
+        file.type.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(file.name.toLowerCase());
+
       let stage: "pdf-parse" | "gemini-pdf" | "gemini-image" | "save-db" = "pdf-parse";
       if (isPdf) {
-        stage = err.message?.includes("Gemini") ? "gemini-pdf" : "pdf-parse";
+        stage = errMsg.includes("Gemini") ? "gemini-pdf" : "pdf-parse";
       } else if (isImage) {
         stage = "gemini-image";
       }
@@ -95,17 +98,19 @@ export async function POST(req: Request) {
         {
           success: false,
           code: "EXTRACTION_FAILED",
-          stage: stage,
-          message: err.message || "We could not read this file automatically. You can paste resume text manually below.",
+          stage,
+          message:
+            errMsg ||
+            "We could not read this file automatically. You can paste resume text manually below.",
           allowManualPaste: true,
           debug: {
             fileName: file.name,
             mimeType: file.type || getMimeFromExtension(file.name),
             size: file.size,
-            pdfParseTextLength: err.pdfParseTextLength || 0,
-            geminiAttempted: err.geminiAttempted || isImage || (isPdf && stage === "gemini-pdf"),
-            geminiTextLength: err.geminiTextLength || 0,
-          }
+            pdfParseTextLength: extErr?.pdfParseTextLength || 0,
+            geminiAttempted: extErr?.geminiAttempted || isImage || (isPdf && stage === "gemini-pdf"),
+            geminiTextLength: extErr?.geminiTextLength || 0,
+          },
         },
         { status: 422 }
       );
@@ -126,7 +131,7 @@ export async function POST(req: Request) {
           extractionMethod: method,
         },
       });
-    } catch (dbErr: any) {
+    } catch (dbErr: unknown) {
       console.error("Database save failed:", dbErr);
       return NextResponse.json(
         {
@@ -141,8 +146,7 @@ export async function POST(req: Request) {
             pdfParseTextLength: text.length,
             geminiAttempted: method.startsWith("gemini"),
             geminiTextLength: method.startsWith("gemini") ? text.length : 0,
-            dbError: dbErr.message || String(dbErr)
-          }
+          },
         },
         { status: 500 }
       );
@@ -172,7 +176,7 @@ export async function POST(req: Request) {
       textLength: text.length,
       textPreview: text.substring(0, 300),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Critical upload route failure:", error);
     return NextResponse.json(
       { error: "An unexpected system error occurred during upload processing." },

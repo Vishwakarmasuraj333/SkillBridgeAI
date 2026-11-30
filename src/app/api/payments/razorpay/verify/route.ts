@@ -114,8 +114,11 @@ export async function POST(req: Request) {
 
       return NextResponse.json({ error: "Invalid payment signature verification failed." }, { status: 400 });
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Verification endpoint failure:", error);
-    return NextResponse.json({ error: error.message || "Failed to verify transaction." }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to verify transaction." },
+      { status: 500 }
+    );
   }
 }

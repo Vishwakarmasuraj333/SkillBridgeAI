@@ -25,11 +25,24 @@ function ResumeBuilderContent() {
   const searchParams = useSearchParams();
   const initialResumeId = searchParams.get("resumeId");
 
-  const [documents, setDocuments] = useState<any[]>([]);
-  const [resumes, setResumes] = useState<any[]>([]);
+  interface BuilderDoc {
+    id: string;
+    title: string;
+    templateId: string;
+    templateType: string;
+    updatedAt: string;
+  }
+  interface UploadedResume {
+    id: string;
+    filename: string;
+    title?: string;
+    fileName?: string;
+  }
+  const [documents, setDocuments] = useState<BuilderDoc[]>([]);
+  const [resumes, setResumes] = useState<UploadedResume[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  
+
   // Selection state for creating new
   const [selectedResumeId, setSelectedResumeId] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -38,52 +51,31 @@ function ResumeBuilderContent() {
   // Status/Alerts
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [user, setUser] = useState<any>(null);
-
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      // Fetch documents
-      const docsRes = await fetch("/api/resume-builder");
-      const docsData = await docsRes.json();
-      if (docsRes.ok) {
-        setDocuments(docsData.documents || []);
-      }
-
-      // Fetch resumes
-      const resumesRes = await fetch("/api/resumes");
-      const resumesData = await resumesRes.json();
-      if (resumesRes.ok) {
-        setResumes(resumesData.resumes || []);
-      }
-
-      // Fetch user profile
-      const userRes = await fetch("/api/auth/me");
-      const userData = await userRes.json();
-      if (userRes.ok) {
-        setUser(userData.user);
-      }
-    } catch (err) {
-      console.error("Failed to fetch builder data:", err);
-      setError("Failed to load dashboard data.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   useEffect(() => {
-    fetchData();
+    let active = true;
+    (async () => {
+      try {
+        const [docsRes, resumesRes] = await Promise.all([
+          fetch("/api/resume-builder"),
+          fetch("/api/resumes"),
+        ]);
+        const docsData = (await docsRes.json()) as { documents?: BuilderDoc[] };
+        const resumesData = (await resumesRes.json()) as { resumes?: UploadedResume[] };
+        if (!active) return;
+        if (docsRes.ok) setDocuments(docsData.documents || []);
+        if (resumesRes.ok) setResumes(resumesData.resumes || []);
+      } catch (err) {
+        console.error("Failed to fetch builder data:", err);
+        if (active) setError("Failed to load dashboard data.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
-
-  // Handle auto-generation if resumeId is in URL
-  useEffect(() => {
-    if (initialResumeId && resumes.length > 0 && !generating) {
-      const match = resumes.find(r => r.id === initialResumeId);
-      if (match) {
-        handleGenerateResume(initialResumeId);
-      }
-    }
-  }, [initialResumeId, resumes]);
 
   const handleGenerateResume = async (resumeId: string) => {
     setGenerating(true);
@@ -95,21 +87,40 @@ function ResumeBuilderContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ resumeId }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const data = (await res.json()) as { error?: string; document?: { id: string } };
+      if (!res.ok || !data.document) {
         throw new Error(data.error || "Failed to generate professional resume.");
       }
 
       setSuccess("Professional resume generated successfully!");
-      // Redirect to edit page
       router.push(`/dashboard/resume-builder/${data.document.id}`);
-    } catch (err: any) {
-      setError(err.message || "AI generation failed.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "AI generation failed.");
     } finally {
       setGenerating(false);
       setShowCreateModal(false);
     }
   };
+
+  useEffect(() => {
+    if (initialResumeId && resumes.length > 0 && !generating) {
+      const match = resumes.find(r => r.id === initialResumeId);
+      if (match) {
+        void fetch("/api/resume-builder/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ resumeId: initialResumeId }),
+        })
+          .then((r) => r.json())
+          .then((data: { document?: { id: string } }) => {
+            if (data.document?.id) {
+              router.push(`/dashboard/resume-builder/${data.document.id}`);
+            }
+          })
+          .catch(() => null);
+      }
+    }
+  }, [initialResumeId, resumes, generating, router]);
 
   const handleDeleteDoc = async (id: string) => {
     if (deletingId) return;
@@ -127,16 +138,14 @@ function ResumeBuilderContent() {
         const data = await res.json();
         throw new Error(data.error || "Failed to delete document.");
       }
-    } catch (err: any) {
-      setError(err.message || "Failed to delete document.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to delete document.");
     } finally {
       setDeletingId(null);
     }
   };
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  const isPremiumUser = true;
 
   if (loading || generating) {
     return (
@@ -259,7 +268,6 @@ function ResumeBuilderContent() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {documents.map((doc) => {
-            const hasPremiumTemplate = doc.templateType === "PREMIUM";
             const needsUpgrade = false;
             return (
               <div 
@@ -392,7 +400,7 @@ function ResumeBuilderContent() {
       <UpgradeModal
         isOpen={showUpgradeModal}
         onClose={() => setShowUpgradeModal(false)}
-        onSuccess={fetchData}
+        onSuccess={() => router.refresh()}
       />
     </div>
   );

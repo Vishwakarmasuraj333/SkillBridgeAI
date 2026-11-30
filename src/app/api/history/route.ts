@@ -57,7 +57,6 @@ export async function GET(req: Request) {
       take: 100, // Keep to recent logs for dashboard display
     });
 
-    // Parse stringified JSON fields in return payload for cleaner frontend consumption
     const parsedAnalyses = analyses.map((a) => ({
       id: a.id,
       score: a.score,
@@ -65,18 +64,18 @@ export async function GET(req: Request) {
       resumeFilename: a.resume?.fileName || a.resume?.title || "Unnamed Resume",
       jobTitle: a.jobDescription?.title || null,
       isJobMatch: !!a.jobDescriptionId,
-      strengths: (a.strengths as any) || [],
-      weaknesses: (a.weaknesses as any) || [],
-      missingKeywords: (a.missingKeywords as any) || [],
-      suggestions: (a.suggestions as any) || [],
-      skillsFound: (a.skillsFound as any) || [],
-      skillsToAdd: (a.skillsToAdd as any) || [],
+      strengths: (a.strengths as string[] | null) || [],
+      weaknesses: (a.weaknesses as string[] | null) || [],
+      missingKeywords: (a.missingKeywords as string[] | null) || [],
+      suggestions: (a.suggestions as string[] | null) || [],
+      skillsFound: (a.skillsFound as string[] | null) || [],
+      skillsToAdd: (a.skillsToAdd as string[] | null) || [],
       matchPercentage: a.matchPercentage,
-      matchingSkills: (a.matchingSkills as any) || [],
-      missingSkills: (a.missingSkills as any) || [],
-      recommendedKeywords: (a.recommendedKeywords as any) || [],
+      matchingSkills: (a.matchingSkills as string[] | null) || [],
+      missingSkills: (a.missingSkills as string[] | null) || [],
+      recommendedKeywords: (a.recommendedKeywords as string[] | null) || [],
       experienceGap: a.experienceGap,
-      improvementPoints: (a.improvementPoints as any) || [],
+      improvementPoints: (a.improvementPoints as string[] | null) || [],
       createdAt: a.createdAt,
     }));
 
@@ -85,7 +84,8 @@ export async function GET(req: Request) {
       role: i.role,
       level: i.level,
       resumeFilename: i.resume?.fileName || i.resume?.title || "Unnamed Resume",
-      questions: (i.questions as any) || [],
+      questions:
+        (i.questions as Array<{ question: string; type: string; sampleAnswer?: string }> | null) || [],
       createdAt: i.createdAt,
     }));
 

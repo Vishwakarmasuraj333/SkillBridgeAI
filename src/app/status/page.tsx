@@ -39,7 +39,21 @@ export default function StatusPage() {
   };
 
   useEffect(() => {
-    loadHealth();
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/health", { cache: "no-store" });
+        const json = (await res.json()) as HealthPayload;
+        if (active) setData(json);
+      } catch {
+        if (active) setError("Failed to query /api/health endpoint.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (

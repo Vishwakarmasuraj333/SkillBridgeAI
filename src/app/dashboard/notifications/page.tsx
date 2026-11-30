@@ -18,19 +18,20 @@ export default function NotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/notifications");
-      const data = await res.json();
-      if (res.ok) setItems(data.notifications || []);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    load();
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/notifications");
+        const data = (await res.json()) as { notifications?: NotificationItem[] };
+        if (active && res.ok) setItems(data.notifications || []);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const markAll = async () => {

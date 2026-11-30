@@ -66,7 +66,7 @@ export async function POST(req: Request) {
         createdAt: resume.createdAt,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Manual resume save API failure:", error);
     return NextResponse.json(
       { error: "An unexpected error occurred while saving resume." },

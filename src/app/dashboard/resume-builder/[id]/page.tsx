@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, use } from "react";
-import { useRouter } from "next/navigation";
 import { 
   ArrowLeft, 
   Save, 
@@ -12,11 +11,6 @@ import {
   Check, 
   AlertCircle, 
   Loader2,
-  Lock,
-  Layers,
-  ChevronRight,
-  RefreshCw,
-  HelpCircle,
   X,
   Search
 } from "lucide-react";
@@ -24,17 +18,23 @@ import Link from "next/link";
 import UpgradeModal from "@/components/dashboard/UpgradeModal";
 import { templatesList } from "@/components/resume-templates/templates";
 import { templatesListRegistry } from "@/lib/resume-templates/template-registry";
-import { normalizeResumeData } from "@/lib/resume-normalizer";
+import { normalizeResumeData, type NormalizedResumeData } from "@/lib/resume-normalizer";
 import { generateClientResumePdf } from "@/lib/pdf/client-resume-pdf";
 
+interface BuilderDocumentRecord {
+  id: string;
+  title: string;
+  templateId: string;
+  templateType: string;
+  structuredData: unknown;
+}
+
 export default function ResumeEditPage({ params }: { params: Promise<{ id: string }> }) {
-  const router = useRouter();
   const { id } = use(params);
 
   // Data States
-  const [resumeDocument, setResumeDocument] = useState<any>(null);
-  const [user, setUser] = useState<any>(null);
-  const [structuredData, setStructuredData] = useState<any>(null);
+  const [resumeDocument, setResumeDocument] = useState<BuilderDocumentRecord | null>(null);
+  const [structuredData, setStructuredData] = useState<NormalizedResumeData | null>(null);
   const [templateId, setTemplateId] = useState("classic-clean");
 
   // Loading/Processing states
@@ -61,115 +61,162 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const fetchData = async () => {
-    try {
-      const docRes = await fetch(`/api/resume-builder/${id}`);
-      const docData = await docRes.json();
-      if (docRes.ok) {
-        setResumeDocument(docData.document);
-        setTemplateId(docData.document.templateId);
-        setStructuredData(normalizeResumeData(docData.document.structuredData));
-      } else {
-        throw new Error(docData.error || "Failed to load document.");
-      }
-
-      const userRes = await fetch("/api/auth/me");
-      const userData = await userRes.json();
-      if (userRes.ok) {
-        setUser(userData.user);
-      }
-    } catch (err: any) {
-      console.error(err);
-      setError(err.message || "Failed to retrieve document details.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchData();
+    let active = true;
+    (async () => {
+      try {
+        const docRes = await fetch(`/api/resume-builder/${id}`);
+        const docData = (await docRes.json()) as {
+          document?: BuilderDocumentRecord;
+          error?: string;
+        };
+        if (!active) return;
+        if (docRes.ok && docData.document) {
+          setResumeDocument(docData.document);
+          setTemplateId(docData.document.templateId);
+          setStructuredData(normalizeResumeData(docData.document.structuredData));
+        } else {
+          throw new Error(docData.error || "Failed to load document.");
+        }
+      } catch (err: unknown) {
+        console.error(err);
+        if (active) setError(err instanceof Error ? err.message : "Failed to retrieve document details.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   const isPremiumUser = true;
 
   // Editor modification updates
-  const handleUpdateField = (section: string, field: string, value: any) => {
-    setStructuredData((prev: any) => ({
-      ...prev,
-      [section]: {
-        ...prev[section],
-        [field]: value
-      }
-    }));
+  const handleUpdateField = (
+    section: "personalInfo",
+    field: keyof NormalizedResumeData["personalInfo"],
+    value: string
+  ) => {
+    setStructuredData((prev) =>
+      prev
+        ? {
+            ...prev,
+            [section]: {
+              ...prev[section],
+              [field]: value,
+            },
+          }
+        : prev
+    );
   };
 
-  const handleUpdateArrayField = (section: string, index: number, field: string, value: any) => {
-    setStructuredData((prev: any) => {
-      const updatedArray = [...prev[section]];
+  type ArraySection = "experience" | "projects" | "education";
+
+  const handleUpdateArrayField = (
+    section: ArraySection,
+    index: number,
+    field: string,
+    value: unknown
+  ) => {
+    setStructuredData((prev) => {
+      if (!prev) return prev;
+      const updatedArray = [...prev[section]] as Array<Record<string, unknown>>;
       updatedArray[index] = {
         ...updatedArray[index],
-        [field]: value
+        [field]: value,
       };
       return {
         ...prev,
-        [section]: updatedArray
-      };
+        [section]: updatedArray,
+      } as NormalizedResumeData;
     });
   };
 
-  // Generic list additions
-  const handleAddArrayItem = (section: string, newItemTemplate: any) => {
-    setStructuredData((prev: any) => ({
-      ...prev,
-      [section]: [...(prev[section] || []), newItemTemplate]
-    }));
+  const handleAddArrayItem = (section: ArraySection | "certifications" | "achievements", newItemTemplate: unknown) => {
+    setStructuredData((prev) => {
+      if (!prev) return prev;
+      const current = prev[section] as unknown[];
+      return {
+        ...prev,
+        [section]: [...(current || []), newItemTemplate],
+      } as NormalizedResumeData;
+    });
   };
 
-  const handleRemoveArrayItem = (section: string, index: number) => {
-    setStructuredData((prev: any) => ({
-      ...prev,
-      [section]: prev[section].filter((_: any, i: number) => i !== index)
-    }));
+  const handleRemoveArrayItem = (section: ArraySection | "certifications" | "achievements", index: number) => {
+    setStructuredData((prev) => {
+      if (!prev) return prev;
+      const current = prev[section] as unknown[];
+      return {
+        ...prev,
+        [section]: current.filter((_, i) => i !== index),
+      } as NormalizedResumeData;
+    });
   };
 
   // Bullet items additions
-  const handleAddBullet = (section: string, itemIdx: number) => {
-    setStructuredData((prev: any) => {
-      const items = [...prev[section]];
-      items[itemIdx].bullets = [...(items[itemIdx].bullets || []), "New achievement bullet point..."];
-      return { ...prev, [section]: items };
+  const handleAddBullet = (section: "experience" | "projects", itemIdx: number) => {
+    setStructuredData((prev) => {
+      if (!prev) return prev;
+      const items = prev[section].map((item, idx) =>
+        idx === itemIdx
+          ? { ...item, bullets: [...(item.bullets || []), "New achievement bullet point..."] }
+          : item
+      );
+      return { ...prev, [section]: items } as NormalizedResumeData;
     });
   };
 
-  const handleUpdateBullet = (section: string, itemIdx: number, bulletIdx: number, value: string) => {
-    setStructuredData((prev: any) => {
-      const items = [...prev[section]];
-      const bullets = [...items[itemIdx].bullets];
-      bullets[bulletIdx] = value;
-      items[itemIdx].bullets = bullets;
-      return { ...prev, [section]: items };
+  const handleUpdateBullet = (
+    section: "experience" | "projects",
+    itemIdx: number,
+    bulletIdx: number,
+    value: string
+  ) => {
+    setStructuredData((prev) => {
+      if (!prev) return prev;
+      const items = prev[section].map((item, idx) => {
+        if (idx !== itemIdx) return item;
+        const bullets = [...item.bullets];
+        bullets[bulletIdx] = value;
+        return { ...item, bullets };
+      });
+      return { ...prev, [section]: items } as NormalizedResumeData;
     });
   };
 
-  const handleRemoveBullet = (section: string, itemIdx: number, bulletIdx: number) => {
-    setStructuredData((prev: any) => {
-      const items = [...prev[section]];
-      items[itemIdx].bullets = items[itemIdx].bullets.filter((_: any, i: number) => i !== bulletIdx);
-      return { ...prev, [section]: items };
+  const handleRemoveBullet = (
+    section: "experience" | "projects",
+    itemIdx: number,
+    bulletIdx: number
+  ) => {
+    setStructuredData((prev) => {
+      if (!prev) return prev;
+      const items = prev[section].map((item, idx) =>
+        idx === itemIdx
+          ? { ...item, bullets: item.bullets.filter((_, i) => i !== bulletIdx) }
+          : item
+      );
+      return { ...prev, [section]: items } as NormalizedResumeData;
     });
   };
+
+  type SkillCategory = keyof NormalizedResumeData["skills"];
 
   // Skill items edits
-  const handleAddSkill = (category: string) => {
-    setStructuredData((prev: any) => {
+  const handleAddSkill = (category: SkillCategory) => {
+    setStructuredData((prev) => {
+      if (!prev) return prev;
       const skills = { ...prev.skills };
       skills[category] = [...(skills[category] || []), "New Skill"];
       return { ...prev, skills };
     });
   };
 
-  const handleUpdateSkill = (category: string, idx: number, value: string) => {
-    setStructuredData((prev: any) => {
+  const handleUpdateSkill = (category: SkillCategory, idx: number, value: string) => {
+    setStructuredData((prev) => {
+      if (!prev) return prev;
       const skills = { ...prev.skills };
       const categoryArray = [...skills[category]];
       categoryArray[idx] = value;
@@ -178,10 +225,11 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
     });
   };
 
-  const handleRemoveSkill = (category: string, idx: number) => {
-    setStructuredData((prev: any) => {
+  const handleRemoveSkill = (category: SkillCategory, idx: number) => {
+    setStructuredData((prev) => {
+      if (!prev) return prev;
       const skills = { ...prev.skills };
-      skills[category] = skills[category].filter((_: any, i: number) => i !== idx);
+      skills[category] = skills[category].filter((_, i) => i !== idx);
       return { ...prev, skills };
     });
   };
@@ -212,8 +260,8 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
       }
 
       setSuccess("Changes saved successfully to database.");
-    } catch (err: any) {
-      setError(err.message || "Failed to save document.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to save document.");
     } finally {
       setSaving(false);
     }
@@ -299,7 +347,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
           templateId,
         });
 
-        const blob = new Blob([pdfBytes as any], { type: "application/pdf" });
+        const blob = new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" });
         if (blob.size < 1000) {
           throw new Error("Generated PDF is empty.");
         }
@@ -316,7 +364,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
       }
 
       setSuccess("PDF downloaded successfully.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[EXPORT_PDF_FAILED]", err);
       setError("Unable to download PDF. Please try again.");
     } finally {
@@ -348,14 +396,14 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
 
       setStructuredData(normalizeResumeData(data.document.structuredData));
       setSuccess("Resume rewritten successfully using Gemini!");
-    } catch (err: any) {
-      setError(err.message || "AI rewrite failed.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "AI rewrite failed.");
     } finally {
       setImproving(false);
     }
   };
 
-  if (loading) {
+  if (loading || !structuredData) {
     return (
       <div className="flex flex-col items-center justify-center py-32 gap-4">
         <Loader2 className="h-10 w-10 text-primary animate-spin" />
@@ -546,7 +594,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                     .map((t) => {
                       const isActive = t.id === templateId;
                       let gradientBorder = "border-border hover:border-indigo-500/40";
-                      let glowBg = "bg-card";
+                      const glowBg = "bg-card";
                       if (isActive) {
                         gradientBorder = "border-primary ring-2 ring-primary/20 bg-primary/[0.01]";
                       } else {
@@ -616,7 +664,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                                       </div>
                                       <span className="text-emerald-500">&gt; cat config.json</span><br/>
                                       <span className="text-white"># Suraj V.</span><br/>
-                                      <span className="text-zinc-500">// Tech Stack ...</span>
+                                      <span className="text-zinc-500">{"// Tech Stack ..."}</span>
                                     </div>
                                   );
                                 }
@@ -656,7 +704,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                             <div className="flex justify-between items-start w-full gap-2">
                               <div>
                                 <h4 className="font-bold text-xs group-hover:text-primary transition-colors text-foreground">{t.name}</h4>
-                                <span className="text-[9px] text-muted-foreground uppercase font-bold tracking-wider mt-0.5 block">{(t as any).category}</span>
+                                <span className="text-[9px] text-muted-foreground uppercase font-bold tracking-wider mt-0.5 block">{t.category}</span>
                               </div>
                               <span className="px-1.5 py-0.5 rounded-full text-[8px] font-extrabold tracking-wider bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/20 uppercase shrink-0">
                                 Free
@@ -775,7 +823,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                   <textarea
                     rows={8}
                     value={structuredData.summary || ""}
-                    onChange={(e) => setStructuredData((prev: any) => ({ ...prev, summary: e.target.value }))}
+                    onChange={(e) => setStructuredData((prev) => (prev ? { ...prev, summary: e.target.value } : prev))}
                     className="block w-full p-3 rounded-lg border border-input bg-card text-xs text-foreground focus:outline-none focus:border-primary resize-y leading-relaxed"
                     placeholder="Write a professional summary statement..."
                   />
@@ -788,7 +836,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
               <div className="space-y-6">
                 <h3 className="text-sm font-bold border-b border-border pb-1">Core Tech Stack Skills</h3>
                 
-                {["frontend", "backend", "database", "tools", "other"].map((category) => {
+                {(["frontend", "backend", "database", "tools", "other"] as const).map((category) => {
                   const items = structuredData.skills[category] || [];
                   return (
                     <div key={category} className="space-y-2 p-4 bg-card border border-border rounded-xl">
@@ -856,7 +904,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                   <p className="text-xs text-muted-foreground italic text-center py-10">No professional experience listed.</p>
                 ) : (
                   <div className="space-y-6">
-                    {structuredData.experience.map((exp: any, expIdx: number) => (
+                    {structuredData.experience.map((exp, expIdx) => (
                       <div key={expIdx} className="p-4 rounded-xl bg-card border border-border space-y-4 relative">
                         <button
                           onClick={() => handleRemoveArrayItem("experience", expIdx)}
@@ -977,7 +1025,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                   <p className="text-xs text-muted-foreground italic text-center py-10">No projects listed.</p>
                 ) : (
                   <div className="space-y-6">
-                    {structuredData.projects.map((proj: any, projIdx: number) => (
+                    {structuredData.projects.map((proj, projIdx) => (
                       <div key={projIdx} className="p-4 rounded-xl bg-card border border-border space-y-4 relative">
                         <button
                           onClick={() => handleRemoveArrayItem("projects", projIdx)}
@@ -1046,7 +1094,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                   <p className="text-xs text-muted-foreground italic text-center py-10">No education items listed.</p>
                 ) : (
                   <div className="space-y-6">
-                    {structuredData.education.map((edu: any, eduIdx: number) => (
+                    {structuredData.education.map((edu, eduIdx) => (
                       <div key={eduIdx} className="p-4 rounded-xl bg-card border border-border space-y-4 relative">
                         <button
                           onClick={() => handleRemoveArrayItem("education", eduIdx)}
@@ -1117,26 +1165,26 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                       <span>Add</span>
                     </button>
                   </div>
-                  {(!structuredData.certifications || structuredData.certifications.length === 0) ? (
+                  {(!structuredData?.certifications || structuredData.certifications.length === 0) ? (
                     <p className="text-[10px] text-muted-foreground italic">No certifications listed.</p>
                   ) : (
                     <div className="space-y-2">
-                      {structuredData.certifications.map((cert: string, idx: number) => (
+                      {structuredData.certifications.map((cert, idx: number) => (
                         <div key={idx} className="flex gap-2 items-center bg-background border border-border rounded p-1.5">
                           <input
                             type="text"
-                            value={cert}
+                            value={typeof cert === "string" ? cert : cert.name}
                             onChange={(e) => {
-                              const updated = [...structuredData.certifications];
-                              updated[idx] = e.target.value;
-                              setStructuredData((prev: any) => ({ ...prev, certifications: updated }));
+                              const updated = [...(structuredData?.certifications || [])];
+                              updated[idx] = { name: e.target.value, issuer: typeof cert === "string" ? "" : cert.issuer, year: typeof cert === "string" ? "" : cert.year };
+                              setStructuredData((prev) => (prev ? { ...prev, certifications: updated } : prev));
                             }}
                             className="w-full bg-transparent border-none text-[10.5px] px-1 text-foreground focus:outline-none"
                           />
                           <button
                             onClick={() => {
-                              const updated = structuredData.certifications.filter((_: any, i: number) => i !== idx);
-                              setStructuredData((prev: any) => ({ ...prev, certifications: updated }));
+                              const updated = (structuredData?.certifications || []).filter((_, i) => i !== idx);
+                              setStructuredData((prev) => (prev ? { ...prev, certifications: updated } : prev));
                             }}
                             className="text-muted-foreground hover:text-red-400 p-0.5"
                           >
@@ -1160,7 +1208,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                       <span>Add</span>
                     </button>
                   </div>
-                  {(!structuredData.achievements || structuredData.achievements.length === 0) ? (
+                  {(!structuredData?.achievements || structuredData.achievements.length === 0) ? (
                     <p className="text-[10px] text-muted-foreground italic">No achievements listed.</p>
                   ) : (
                     <div className="space-y-2">
@@ -1170,16 +1218,16 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                             type="text"
                             value={ach}
                             onChange={(e) => {
-                              const updated = [...structuredData.achievements];
+                              const updated = [...(structuredData?.achievements || [])];
                               updated[idx] = e.target.value;
-                              setStructuredData((prev: any) => ({ ...prev, achievements: updated }));
+                              setStructuredData((prev) => (prev ? { ...prev, achievements: updated } : prev));
                             }}
                             className="w-full bg-transparent border-none text-[10.5px] px-1 text-foreground focus:outline-none"
                           />
                           <button
                             onClick={() => {
-                              const updated = structuredData.achievements.filter((_: any, i: number) => i !== idx);
-                              setStructuredData((prev: any) => ({ ...prev, achievements: updated }));
+                              const updated = (structuredData?.achievements || []).filter((_, i) => i !== idx);
+                              setStructuredData((prev) => (prev ? { ...prev, achievements: updated } : prev));
                             }}
                             className="text-muted-foreground hover:text-red-400 p-0.5"
                           >
@@ -1212,7 +1260,7 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
         isOpen={showUpgradeModal}
         onClose={() => setShowUpgradeModal(false)}
         onSuccess={() => {
-          fetchData();
+          window.location.reload();
         }}
       />
 

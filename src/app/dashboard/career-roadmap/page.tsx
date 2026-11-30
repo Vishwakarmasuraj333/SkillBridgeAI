@@ -31,19 +31,20 @@ export default function CareerRoadmapPage() {
   const [learningGoals, setLearningGoals] = useState("");
   const [error, setError] = useState("");
 
-  const fetchRoadmaps = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/career-roadmap");
-      const data = await res.json();
-      if (res.ok) setRoadmaps(data.roadmaps || []);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchRoadmaps();
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/career-roadmap");
+        const data = (await res.json()) as { roadmaps?: Roadmap[] };
+        if (active && res.ok) setRoadmaps(data.roadmaps || []);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleCreate = async (e: React.FormEvent) => {

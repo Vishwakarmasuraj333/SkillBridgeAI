@@ -80,34 +80,66 @@ export default function HistoryPage() {
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
 
   // Modal View States
-  const [selectedItem, setSelectedItem] = useState<any>(null);
+  interface SelectedHistoryItem {
+    id: string;
+    title?: string;
+    role?: string;
+    level?: string;
+    content?: string;
+    score?: number | null;
+    isJobMatch?: boolean;
+    matchPercentage?: number | null;
+    jobTitle?: string | null;
+    resumeFilename?: string;
+    summary?: string | null;
+    experienceGap?: string | null;
+    strengths?: string[];
+    weaknesses?: string[];
+    skillsFound?: string[];
+    skillsToAdd?: string[];
+    suggestions?: string[];
+    matchingSkills?: string[];
+    missingSkills?: string[];
+    improvementPoints?: string[];
+    questions?: Array<{ type?: string; question: string; sampleAnswer?: string }>;
+    createdAt?: string;
+  }
+  const [selectedItem, setSelectedItem] = useState<SelectedHistoryItem | null>(null);
   const [selectedType, setSelectedType] = useState<"analysis" | "cover-letter" | "interview" | null>(null);
   const [copied, setCopied] = useState(false);
   const [visibleAnswers, setVisibleAnswers] = useState<Record<number, boolean>>({});
 
-  const fetchHistory = async () => {
-    try {
-      setLoading(true);
-      const response = await fetch("/api/history");
-      const data = await response.json();
-      if (response.ok) {
-        setAnalyses(data.analyses || []);
-        setInterviews(data.interviews || []);
-        setCoverLetters(data.coverLetters || []);
-        setActivityLogs(data.activityLogs || []);
-      } else {
-        setError(data.error || "Failed to load history items.");
-      }
-    } catch (err) {
-      console.error("History fetch error:", err);
-      setError("An unexpected error occurred while loading history.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchHistory();
+    let active = true;
+    (async () => {
+      try {
+        const response = await fetch("/api/history");
+        const data = (await response.json()) as {
+          analyses?: Analysis[];
+          interviews?: Interview[];
+          coverLetters?: CoverLetter[];
+          activityLogs?: ActivityLog[];
+          error?: string;
+        };
+        if (!active) return;
+        if (response.ok) {
+          setAnalyses(data.analyses || []);
+          setInterviews(data.interviews || []);
+          setCoverLetters(data.coverLetters || []);
+          setActivityLogs(data.activityLogs || []);
+        } else {
+          setError(data.error || "Failed to load history items.");
+        }
+      } catch (err) {
+        console.error("History fetch error:", err);
+        if (active) setError("An unexpected error occurred while loading history.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleDelete = async (id: string, type: string) => {
@@ -133,8 +165,8 @@ export default function HistoryPage() {
       } else if (type === "cover-letter") {
         setCoverLetters((prev) => prev.filter((item) => item.id !== id));
       }
-    } catch (err: any) {
-      setError(err.message || "Could not delete history item.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not delete history item.");
     } finally {
       setDeletingId(null);
       setConfirmDeleteId(null);
@@ -615,7 +647,7 @@ export default function HistoryPage() {
                   )}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Source Resume: {selectedItem.resumeFilename} &bull; Created {new Date(selectedItem.createdAt).toLocaleDateString()}
+                  Source Resume: {selectedItem.resumeFilename} &bull; Created {selectedItem.createdAt ? new Date(selectedItem.createdAt).toLocaleDateString() : "N/A"}
                 </p>
               </div>
               <button
@@ -661,7 +693,7 @@ export default function HistoryPage() {
                     <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
                       <h4 className="font-bold text-emerald-600 dark:text-emerald-400 mb-3">Identified Strengths</h4>
                       <ul className="space-y-2 text-muted-foreground text-xs leading-relaxed list-disc pl-4">
-                        {selectedItem.strengths.map((str: string, idx: number) => (
+                        {(selectedItem.strengths || []).map((str: string, idx: number) => (
                           <li key={idx}>{str}</li>
                         ))}
                       </ul>
@@ -669,7 +701,7 @@ export default function HistoryPage() {
                     <div className="p-4 rounded-xl bg-red-500/5 border border-red-500/20">
                       <h4 className="font-bold text-red-500 dark:text-red-400 mb-3">Identified Weaknesses / Gaps</h4>
                       <ul className="space-y-2 text-muted-foreground text-xs leading-relaxed list-disc pl-4">
-                        {selectedItem.weaknesses.map((weak: string, idx: number) => (
+                        {(selectedItem.weaknesses || []).map((weak: string, idx: number) => (
                           <li key={idx}>{weak}</li>
                         ))}
                       </ul>
@@ -681,33 +713,33 @@ export default function HistoryPage() {
                     <div>
                       <h4 className="font-bold mb-2 text-xs">Keywords / Skills Found</h4>
                       <div className="flex flex-wrap gap-1.5">
-                        {selectedItem.skillsFound.map((sk: string, idx: number) => (
+                        {(selectedItem.skillsFound || []).map((sk: string, idx: number) => (
                           <span key={idx} className="px-2.5 py-1 rounded bg-secondary text-foreground text-[10px] font-semibold border border-border">
                             {sk}
                           </span>
                         ))}
-                        {selectedItem.skillsFound.length === 0 && <span className="text-xs text-muted-foreground">None identified.</span>}
+                        {(selectedItem.skillsFound || []).length === 0 && <span className="text-xs text-muted-foreground">None identified.</span>}
                       </div>
                     </div>
                     <div>
                       <h4 className="font-bold mb-2 text-xs">Recommended Skills to Add</h4>
                       <div className="flex flex-wrap gap-1.5">
-                        {selectedItem.skillsToAdd.map((sk: string, idx: number) => (
+                        {(selectedItem.skillsToAdd || []).map((sk: string, idx: number) => (
                           <span key={idx} className="px-2.5 py-1 rounded bg-primary/10 text-primary border border-primary/20 text-[10px] font-semibold">
                             {sk}
                           </span>
                         ))}
-                        {selectedItem.skillsToAdd.length === 0 && <span className="text-xs text-muted-foreground">None identified.</span>}
+                        {(selectedItem.skillsToAdd || []).length === 0 && <span className="text-xs text-muted-foreground">None identified.</span>}
                       </div>
                     </div>
                   </div>
 
                   {/* Suggestions List */}
-                  {selectedItem.suggestions.length > 0 && (
+                  {(selectedItem.suggestions || []).length > 0 && (
                     <div className="border-t border-border pt-4">
                       <h4 className="font-bold mb-3 text-primary">Improvement Checklist Recommendations</h4>
                       <div className="space-y-2">
-                        {selectedItem.suggestions.map((rec: string, idx: number) => (
+                        {(selectedItem.suggestions || []).map((rec: string, idx: number) => (
                           <div key={idx} className="flex gap-2.5 text-xs text-muted-foreground items-start">
                             <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                             <span>{rec}</span>
@@ -725,7 +757,7 @@ export default function HistoryPage() {
                   <div className="flex justify-between items-center bg-black/5 dark:bg-black/20 p-3 rounded-xl border border-border shrink-0">
                     <span className="text-xs text-muted-foreground font-semibold">Title: {selectedItem.title}</span>
                     <button
-                      onClick={() => handleCopy(selectedItem.content)}
+                      onClick={() => handleCopy(selectedItem.content || "")}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-all cursor-pointer bg-card"
                     >
                       {copied ? (
@@ -755,7 +787,7 @@ export default function HistoryPage() {
                   </div>
                   
                   <div className="space-y-3">
-                    {selectedItem.questions.map((q: any, idx: number) => {
+                    {(selectedItem.questions || []).map((q, idx) => {
                       const isAnswerOpen = !!visibleAnswers[idx];
                       return (
                         <div key={idx} className="p-4 rounded-xl bg-black/5 dark:bg-black/10 border border-border space-y-3">

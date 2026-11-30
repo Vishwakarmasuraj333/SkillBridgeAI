@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Shield, KeyRound, Trash2, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { Shield, KeyRound, Trash2, AlertCircle, CheckCircle2, Loader2, Download } from "lucide-react";
 
 export default function SettingsSecurityPage() {
   const router = useRouter();
@@ -135,6 +135,22 @@ export default function SettingsSecurityPage() {
           <span>Update Password</span>
         </button>
       </form>
+
+      <div className="p-6 rounded-2xl bg-card border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="font-bold text-sm">Export Personal Data Archive</h2>
+          <p className="text-xs text-muted-foreground">
+            Download a JSON copy of your profile, resumes, ATS/match analyses, job applications, interview sessions, GitHub scans, roadmaps, and chat history.
+          </p>
+        </div>
+        <a
+          href="/api/user/export"
+          className="inline-flex items-center justify-center gap-2 px-4 h-10 rounded-xl border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold shrink-0 transition-colors"
+        >
+          <Download className="h-4 w-4" />
+          <span>Download My Data (JSON)</span>
+        </a>
+      </div>
 
       <form onSubmit={handleDeleteAccount} className="p-6 rounded-2xl bg-destructive/5 border border-destructive/30 space-y-4">
         <h2 className="font-bold text-base text-destructive flex items-center gap-2">

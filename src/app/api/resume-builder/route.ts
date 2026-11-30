@@ -17,8 +17,11 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({ success: true, documents });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to retrieve resume documents:", error);
-    return NextResponse.json({ error: error.message || "Failed to retrieve documents." }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to retrieve documents." },
+      { status: 500 }
+    );
   }
 }

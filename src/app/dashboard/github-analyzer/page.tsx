@@ -46,23 +46,24 @@ export default function GitHubAnalyzerPage() {
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const loadScans = async () => {
-    setLoadingScans(true);
-    try {
-      const res = await fetch("/api/github/scans");
-      const data = await res.json();
-      if (res.ok) {
-        setScans(data.scans || []);
-      }
-    } catch {
-      setError("Failed to load scan history.");
-    } finally {
-      setLoadingScans(false);
-    }
-  };
-
   useEffect(() => {
-    loadScans();
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/github/scans");
+        const data = (await res.json()) as { scans?: ScanItem[] };
+        if (active && res.ok) {
+          setScans(data.scans || []);
+        }
+      } catch {
+        if (active) setError("Failed to load scan history.");
+      } finally {
+        if (active) setLoadingScans(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleValidate = async () => {

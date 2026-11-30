@@ -19,19 +19,20 @@ export default function SkillAssessmentPage() {
   const [data, setData] = useState<AssessmentData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadAssessment = async (selectedRole: string) => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/skill-assessment?role=${encodeURIComponent(selectedRole)}`);
-      const json = await res.json();
-      if (res.ok) setData(json);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadAssessment(role);
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/skill-assessment?role=${encodeURIComponent(role)}`);
+        const json = (await res.json()) as AssessmentData;
+        if (active && res.ok) setData(json);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [role]);
 
   return (

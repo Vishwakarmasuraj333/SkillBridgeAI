@@ -13,7 +13,7 @@ export async function testOpenAI(): Promise<{ success: boolean; model: string; e
     const response = await openai.chat.completions.create({
       model: modelName,
       messages: [{ role: "user", content: "Reply with only OK" }],
-      max_tokens: 5
+      max_tokens: 5,
     });
 
     const text = response.choices[0]?.message?.content || "";
@@ -21,15 +21,16 @@ export async function testOpenAI(): Promise<{ success: boolean; model: string; e
       return { success: true, model: modelName };
     }
     throw new Error("Empty response returned from OpenAI API");
-  } catch (err: any) {
-    let errMsg = err.message || String(err);
+  } catch (err: unknown) {
+    let errMsg = err instanceof Error ? err.message : String(err);
+    const lower = errMsg.toLowerCase();
     if (
-      errMsg.toLowerCase().includes("quota") ||
-      errMsg.toLowerCase().includes("insufficient_quota") ||
-      errMsg.toLowerCase().includes("billing") ||
-      errMsg.toLowerCase().includes("credit") ||
-      errMsg.toLowerCase().includes("credits") ||
-      errMsg.toLowerCase().includes("429")
+      lower.includes("quota") ||
+      lower.includes("insufficient_quota") ||
+      lower.includes("billing") ||
+      lower.includes("credit") ||
+      lower.includes("credits") ||
+      lower.includes("429")
     ) {
       errMsg = "OpenAI optional fallback failed: quota or billing issue.";
     }
@@ -37,7 +38,10 @@ export async function testOpenAI(): Promise<{ success: boolean; model: string; e
   }
 }
 
-export async function generateOpenAIContent(prompt: string, systemInstruction: string): Promise<string> {
+export async function generateOpenAIContent(
+  prompt: string,
+  systemInstruction: string
+): Promise<string> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new Error("OPENAI_API_KEY is not configured.");
@@ -50,9 +54,9 @@ export async function generateOpenAIContent(prompt: string, systemInstruction: s
     model: modelName,
     messages: [
       { role: "system", content: systemInstruction },
-      { role: "user", content: prompt }
+      { role: "user", content: prompt },
     ],
-    response_format: { type: "json_object" }
+    response_format: { type: "json_object" },
   });
 
   const content = response.choices[0]?.message?.content || "";

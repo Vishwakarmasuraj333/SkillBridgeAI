@@ -12,6 +12,8 @@ const interviewSchema = z.object({
   role: z.string().trim().min(2, "Target role is required.").max(140),
   level: z.enum(["Beginner", "Intermediate", "Advanced"]).default("Intermediate"),
   type: z.enum(["Mixed", "HR", "Technical", "Project Based", "Behavioral"]).default("Mixed"),
+  questionCount: z.number().int().min(3).max(10).default(5),
+  timeLimitMinutes: z.number().int().min(5).max(60).default(15),
 });
 
 export async function POST(req: Request) {
@@ -42,7 +44,8 @@ export async function POST(req: Request) {
       resume.text,
       parsed.data.role,
       parsed.data.level,
-      parsed.data.type
+      parsed.data.type,
+      parsed.data.questionCount
     );
 
     const savedInterview = await prisma.interviewQuestion.create({
@@ -51,6 +54,9 @@ export async function POST(req: Request) {
         resumeId: resume.id,
         role: interviewData.role || parsed.data.role,
         level: interviewData.level || parsed.data.level,
+        focusType: parsed.data.type,
+        questionCount: parsed.data.questionCount,
+        timeLimitMinutes: parsed.data.timeLimitMinutes,
         questions: interviewData.questions || [],
       },
     });
@@ -68,8 +74,8 @@ export async function POST(req: Request) {
         data: {
           userId: user.id,
           action: "GENERATE_INTERVIEW",
-          message: `Generated ${parsed.data.level} interview questions for ${parsed.data.role}`,
-          details: `Generated ${interviewData.questions?.length || 0} questions (${parsed.data.type} focus).`,
+          message: `Generated ${parsed.data.questionCount} ${parsed.data.level} interview questions for ${parsed.data.role}`,
+          details: `Focus: ${parsed.data.type}. Time limit: ${parsed.data.timeLimitMinutes} mins.`,
         },
       }),
     ]);
@@ -80,6 +86,9 @@ export async function POST(req: Request) {
         id: savedInterview.id,
         role: savedInterview.role,
         level: savedInterview.level,
+        focusType: savedInterview.focusType,
+        questionCount: savedInterview.questionCount,
+        timeLimitMinutes: savedInterview.timeLimitMinutes,
         questions: interviewData.questions || [],
         isMock: !!interviewData.isMock,
         createdAt: savedInterview.createdAt,

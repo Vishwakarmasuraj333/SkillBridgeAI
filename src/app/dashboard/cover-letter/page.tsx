@@ -44,23 +44,6 @@ export default function CoverLetterPage() {
   const [previousLetters, setPreviousLetters] = useState<CoverLetterResult[]>([]);
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const fetchResumes = async () => {
-    try {
-      const response = await fetch("/api/resumes");
-      const data = await response.json();
-      if (response.ok) {
-        setResumes(data.resumes || []);
-        if (data.resumes?.length > 0) {
-          setSelectedResumeId(data.resumes[0].id);
-        }
-      }
-    } catch (err) {
-      console.error("Failed to load resumes:", err);
-    } finally {
-      setLoadingResumes(false);
-    }
-  };
-
   const fetchCoverLetters = async () => {
     try {
       const response = await fetch("/api/cover-letter");
@@ -74,8 +57,34 @@ export default function CoverLetterPage() {
   };
 
   useEffect(() => {
-    fetchResumes();
-    fetchCoverLetters();
+    let active = true;
+    (async () => {
+      try {
+        const response = await fetch("/api/resumes");
+        const data = (await response.json()) as { resumes?: Resume[] };
+        if (active && response.ok) {
+          const list = data.resumes || [];
+          setResumes(list);
+          if (list.length > 0) setSelectedResumeId(list[0].id);
+        }
+      } catch (err) {
+        console.error("Failed to load resumes:", err);
+      } finally {
+        if (active) setLoadingResumes(false);
+      }
+      try {
+        const clRes = await fetch("/api/cover-letter");
+        const clData = (await clRes.json()) as { coverLetters?: CoverLetterResult[] };
+        if (active && clRes.ok) {
+          setPreviousLetters(clData.coverLetters || []);
+        }
+      } catch (err) {
+        console.error("Failed to load cover letters:", err);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleGenerate = async (e: React.FormEvent) => {
@@ -118,8 +127,8 @@ export default function CoverLetterPage() {
       setEditableContent(data.coverLetter.content);
       setSuccess("Cover letter generated and saved to your history!");
       fetchCoverLetters();
-    } catch (err: any) {
-      setError(err.message || "An error occurred during generation.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "An error occurred during generation.");
     } finally {
       setLoading(false);
     }
@@ -149,8 +158,8 @@ export default function CoverLetterPage() {
 
       setSuccess("Cover letter updated successfully!");
       fetchCoverLetters();
-    } catch (err: any) {
-      setError(err.message || "Failed to save cover letter.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to save cover letter.");
     } finally {
       setSavingEdit(false);
     }

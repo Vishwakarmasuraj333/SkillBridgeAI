@@ -40,6 +40,12 @@ export interface Education {
   score?: string;
 }
 
+export interface Certification {
+  name: string;
+  issuer: string;
+  year: string;
+}
+
 export interface StructuredResumeData {
   personalInfo: PersonalInfo;
   summary: string;
@@ -47,7 +53,7 @@ export interface StructuredResumeData {
   experience: Experience[];
   projects: Project[];
   education: Education[];
-  certifications?: any[];
+  certifications?: Array<Certification | string>;
   achievements?: string[];
   languages?: string[];
   keywords?: string[];

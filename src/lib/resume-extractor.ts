@@ -95,10 +95,10 @@ export async function extractResumeText(input: {
         };
       }
       console.warn("Gemini vision extracted text too short (< 80 chars).");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Gemini Vision document extraction failed:", err);
       throw new ExtractionError(
-        `Gemini Vision failed: ${err.message || String(err)}`,
+        `Gemini Vision failed: ${err instanceof Error ? err.message : String(err)}`,
         { pdfParseTextLength, geminiAttempted, geminiTextLength }
       );
     }
@@ -140,7 +140,7 @@ export async function extractResumeText(input: {
         };
       }
       console.warn("Gemini image vision extracted text too short (< 80 chars).");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Gemini image vision extraction failed, trying OpenAI fallback:", err);
     }
 
@@ -204,10 +204,10 @@ export async function extractResumeText(input: {
         return { text: cleaned, method: "docx-mammoth" };
       }
       console.warn("Mammoth extracted text too short (< 80 chars).");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Mammoth DOCX extraction failed:", err);
       throw new ExtractionError(
-        `Mammoth DOCX extraction failed: ${err.message || String(err)}`,
+        `Mammoth DOCX extraction failed: ${err instanceof Error ? err.message : String(err)}`,
         { pdfParseTextLength, geminiAttempted, geminiTextLength }
       );
     }

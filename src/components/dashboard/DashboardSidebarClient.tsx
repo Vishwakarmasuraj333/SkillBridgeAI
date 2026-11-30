@@ -30,6 +30,7 @@ import {
   PanelLeftOpen,
   ChevronRight,
   MessageSquareText,
+  ShieldCheck,
 } from "lucide-react";
 import LogoutConfirmModal from "./LogoutConfirmModal";
 import { SkillBridgeLogo, SkillBridgeMark } from "@/components/brand/SkillBridgeLogo";
@@ -64,6 +65,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   history: History,
   billing: CreditCard,
   settings: Settings,
+  admin: ShieldCheck,
 };
 
 export default function DashboardSidebarClient({

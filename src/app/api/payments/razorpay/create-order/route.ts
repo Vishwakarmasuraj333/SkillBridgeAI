@@ -65,8 +65,11 @@ export async function POST(req: Request) {
       currency: order.currency,
       publicKey: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || keyId,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to create Razorpay order:", error);
-    return NextResponse.json({ error: error.message || "Failed to create payment order." }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to create payment order." },
+      { status: 500 }
+    );
   }
 }

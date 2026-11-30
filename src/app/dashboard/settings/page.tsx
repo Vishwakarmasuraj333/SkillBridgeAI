@@ -16,7 +16,6 @@ import {
   X,
   LogOut,
   Sparkles,
-  CreditCard
 } from "lucide-react";
 import LogoutConfirmModal from "@/components/dashboard/LogoutConfirmModal";
 import UpgradeModal from "@/components/dashboard/UpgradeModal";
@@ -59,7 +58,11 @@ export default function SettingsPage() {
 
   // Health Test States
   const [testingConnection, setTestingConnection] = useState(false);
-  const [healthStatus, setHealthStatus] = useState<any>(null);
+  const [healthStatus, setHealthStatus] = useState<{
+    database: { configured?: boolean; connected?: boolean; error?: string | null };
+    gemini: { configured?: boolean; working?: boolean; model?: string; error?: string | null };
+    openai: { configured?: boolean; working?: boolean; model?: string; error?: string | null };
+  } | null>(null);
 
   // Upgrade Modal State
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
@@ -67,23 +70,29 @@ export default function SettingsPage() {
   // Logout States
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
-  const fetchUserData = async () => {
-    try {
-      const response = await fetch("/api/auth/me");
-      const data = await response.json();
-      if (response.ok) {
-        setUser(data.user);
-        setEditName(data.user.name);
-        setConfig(data.configStatus);
-      }
-    } catch (err) {
-      console.error("Failed to load user info:", err);
-    }
-  };
-
   useEffect(() => {
-    setMounted(true);
-    fetchUserData();
+    let active = true;
+    (async () => {
+      try {
+        const response = await fetch("/api/auth/me");
+        const data = (await response.json()) as {
+          user?: User;
+          configStatus?: ConfigStatus;
+        };
+        if (active && response.ok && data.user) {
+          setUser(data.user);
+          setEditName(data.user.name);
+          setConfig(data.configStatus || null);
+        }
+      } catch (err) {
+        console.error("Failed to load user info:", err);
+      } finally {
+        if (active) setMounted(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const runHealthCheck = async () => {
@@ -99,8 +108,8 @@ export default function SettingsPage() {
       } else {
         throw new Error(data.error || "Failed to complete connection checks.");
       }
-    } catch (err: any) {
-      setError(err.message || "Connection health check failed.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Connection health check failed.");
     } finally {
       setTestingConnection(false);
     }
@@ -135,8 +144,8 @@ export default function SettingsPage() {
       setIsEditing(false);
       
       router.refresh();
-    } catch (err: any) {
-      setError(err.message || "An error occurred while updating profile.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "An error occurred while updating profile.");
     } finally {
       setSavingName(false);
     }
@@ -601,7 +610,7 @@ export default function SettingsPage() {
       <UpgradeModal
         isOpen={showUpgradeModal}
         onClose={() => setShowUpgradeModal(false)}
-        onSuccess={fetchUserData}
+        onSuccess={() => router.refresh()}
       />
     </div>
   );

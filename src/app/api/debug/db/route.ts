@@ -29,26 +29,30 @@ export async function GET(req: Request) {
       database: "none",
       tablesFound: [],
       missingTables: [
-        "User", "Resume", "JobDescription", "ResumeAnalysis", 
-        "InterviewQuestion", "CoverLetter", "ActivityLog", 
-        "ResumeBuilderDocument", "Payment"
+        "User",
+        "Resume",
+        "JobDescription",
+        "ResumeAnalysis",
+        "InterviewQuestion",
+        "CoverLetter",
+        "ActivityLog",
+        "ResumeBuilderDocument",
+        "Payment",
       ],
-      error: "DATABASE_URL environment variable is missing"
+      error: "DATABASE_URL environment variable is missing",
     });
   }
 
   try {
-    // 1. Try raw query to verify database connection
-    const rawOkResult = await prisma.$queryRaw<any[]>`SELECT 1 as ok`;
-    const rawDbResult = await prisma.$queryRaw<any[]>`SELECT DATABASE() as db`;
-    
+    const rawOkResult = await prisma.$queryRaw<Array<{ ok: unknown }>>`SELECT 1 as ok`;
+    const rawDbResult = await prisma.$queryRaw<Array<{ db: unknown }>>`SELECT DATABASE() as db`;
+
     ok = rawOkResult && rawOkResult.length > 0;
     if (rawDbResult && rawDbResult.length > 0) {
       const firstRow = rawDbResult[0];
-      databaseName = firstRow.db || Object.values(firstRow)[0] || "unknown";
+      databaseName = String(firstRow.db || Object.values(firstRow)[0] || "unknown");
     }
 
-    // 2. Check each table
     const tablesToCheck = [
       { name: "User", check: () => prisma.user.findFirst() },
       { name: "Resume", check: () => prisma.resume.findFirst() },
@@ -58,29 +62,34 @@ export async function GET(req: Request) {
       { name: "CoverLetter", check: () => prisma.coverLetter.findFirst() },
       { name: "ActivityLog", check: () => prisma.activityLog.findFirst() },
       { name: "ResumeBuilderDocument", check: () => prisma.resumeBuilderDocument.findFirst() },
-      { name: "Payment", check: () => prisma.payment.findFirst() }
+      { name: "Payment", check: () => prisma.payment.findFirst() },
     ];
 
     for (const table of tablesToCheck) {
       try {
         await table.check();
         tablesFound.push(table.name);
-      } catch (tableErr: any) {
-        console.warn(`[DEBUG_DB] Table check failed for ${table.name}:`, tableErr.message || tableErr);
+      } catch (tableErr: unknown) {
+        const msg = tableErr instanceof Error ? tableErr.message : String(tableErr);
+        console.warn(`[DEBUG_DB] Table check failed for ${table.name}:`, msg);
         missingTables.push(table.name);
       }
     }
-
-  } catch (dbErr: any) {
+  } catch (dbErr: unknown) {
     console.error("[DEBUG_DB_ERROR] Connection/Query failed:", dbErr);
     ok = false;
-    error = dbErr.message || String(dbErr);
-    
-    // If connection failed, treat all tables as missing
+    error = dbErr instanceof Error ? dbErr.message : String(dbErr);
+
     missingTables.push(
-      "User", "Resume", "JobDescription", "ResumeAnalysis", 
-      "InterviewQuestion", "CoverLetter", "ActivityLog", 
-      "ResumeBuilderDocument", "Payment"
+      "User",
+      "Resume",
+      "JobDescription",
+      "ResumeAnalysis",
+      "InterviewQuestion",
+      "CoverLetter",
+      "ActivityLog",
+      "ResumeBuilderDocument",
+      "Payment"
     );
   }
 
@@ -91,7 +100,7 @@ export async function GET(req: Request) {
     database: databaseName,
     tablesFound,
     missingTables,
-    error: error ? "A database connection error occurred. Check server logs." : null
+    error: error ? "A database connection error occurred. Check server logs." : null,
   });
 }
 
@@ -101,14 +110,13 @@ function maskDatabaseUrl(url: string | undefined): string {
     const regex = /^(mysql:\/\/)([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)$/;
     const match = url.match(regex);
     if (match) {
-      const [_, scheme, user, pass, host, port, rest] = match;
+      const [, scheme, user, , host, port, rest] = match;
       const maskedUser = user.substring(0, 3) + "***";
-      const maskedPass = "***";
       const maskedHost = host.substring(0, 5) + "***";
-      return `${scheme}${maskedUser}:${maskedPass}@${maskedHost}:${port}/${rest}`;
+      return `${scheme}${maskedUser}:***@${maskedHost}:${port}/${rest}`;
     }
     return "Configured (Masked due to unrecognized format)";
-  } catch (e) {
+  } catch {
     return "Configured (Masking failed)";
   }
 }

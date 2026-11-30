@@ -1,6 +1,6 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, type PDFFont, type PDFPage, type RGB, StandardFonts, rgb } from "pdf-lib";
 import { StructuredResumeData } from "../../components/resume-templates/types";
-import { getPdfTheme, PdfTheme } from "./pdf-template-themes";
+import { getPdfTheme } from "./pdf-template-themes";
 
 export async function generateResumePdfBuffer({
   data: inputData,
@@ -67,7 +67,7 @@ export async function generateResumePdfBuffer({
   }
 
   // Draw footer helper
-  function drawFooterOnPage(pageInstance: any) {
+  function drawFooterOnPage(pageInstance: PDFPage) {
     const footerText = "Generated with SkillBridge AI";
     const size = 8;
     const textWidth = fontRegular.widthOfTextAtSize(footerText, size);
@@ -99,7 +99,7 @@ export async function generateResumePdfBuffer({
   }
 
   // Word wrap utility
-  function wrapText(text: string, maxWidth: number, fontSize: number, font: any): string[] {
+  function wrapText(text: string, maxWidth: number, fontSize: number, font: PDFFont): string[] {
     if (!text || typeof text !== "string") return [];
     const words = text.split(" ");
     const lines: string[] = [];
@@ -122,7 +122,7 @@ export async function generateResumePdfBuffer({
   }
 
   // Safe draw helper for simple text
-  function drawText(text: string, options: { font: any; size: number; color: any; xOffset?: number }) {
+  function drawText(text: string, options: { font: PDFFont; size: number; color: RGB; xOffset?: number }) {
     const xPos = marginLeft + (options.xOffset || 0);
     page.drawText(text, {
       x: xPos,
@@ -219,7 +219,7 @@ export async function generateResumePdfBuffer({
   // SKILLS SECTION
   // ==========================================
   const rawSkills = data.skills || {};
-  const skillCategories = Object.entries(rawSkills).filter(([_, list]) => Array.isArray(list) && list.length > 0);
+  const skillCategories = Object.entries(rawSkills).filter(([, list]) => Array.isArray(list) && list.length > 0);
   if (skillCategories.length > 0) {
     drawSectionTitle("Skills");
     for (const [category, list] of skillCategories) {
@@ -272,8 +272,6 @@ export async function generateResumePdfBuffer({
       // Role and Dates
       const roleText = `${exp.role || "Role"} - ${exp.company || "Company"}`;
       const dateText = `${exp.startDate || ""} - ${exp.endDate || ""}`;
-      
-      const roleWidth = fontBold.widthOfTextAtSize(roleText, 9.5);
       const dateWidth = fontRegular.widthOfTextAtSize(dateText, 8.5);
 
       // Draw role
@@ -456,10 +454,10 @@ export async function generateResumePdfBuffer({
     drawSectionTitle("Certifications");
     for (const cert of certs) {
       checkSpace(12);
-      
-      const certName = cert.name || "";
-      const certIssuer = cert.issuer ? ` - ${cert.issuer}` : "";
-      const certYear = cert.year ? ` (${cert.year})` : "";
+      const certObj = typeof cert === "string" ? { name: cert, issuer: "", year: "" } : cert;
+      const certName = certObj.name || "";
+      const certIssuer = certObj.issuer ? ` - ${certObj.issuer}` : "";
+      const certYear = certObj.year ? ` (${certObj.year})` : "";
       
       const certText = `•  ${certName}${certIssuer}${certYear}`;
       const wrappedCerts = wrapText(certText, contentWidth, 9, fontRegular);

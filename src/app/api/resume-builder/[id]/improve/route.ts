@@ -1,9 +1,11 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { generateJSONWithAI } from "@/lib/ai";
+import { AIConfigurationError, generateJSONWithAI, parseJSONSafely } from "@/lib/ai";
 import { normalizeResumeData } from "@/lib/resume-normalizer";
 
 export async function POST(
@@ -17,17 +19,21 @@ export async function POST(
     }
 
     const { id } = await params;
-    const { targetRole, style, onePage } = await req.json();
+    const { targetRole, style, onePage } = (await req.json()) as {
+      targetRole?: string;
+      style?: string;
+      onePage?: boolean;
+    };
 
     const builderDoc = await prisma.resumeBuilderDocument.findFirst({
-      where: { id: id, userId: user.id },
+      where: { id, userId: user.id },
     });
 
     if (!builderDoc) {
       return NextResponse.json({ error: "Document not found." }, { status: 404 });
     }
 
-    const existingData = builderDoc.structuredData as any;
+    const existingData = builderDoc.structuredData;
 
     const systemInstruction = `You are a professional ATS-friendly resume reviewer and writer.
 You are given a structured resume in JSON format.
@@ -96,31 +102,16 @@ Return the updated structured resume JSON matching this schema exactly:
     const prompt = `EXISTING RESUME DATA:\n${JSON.stringify(existingData, null, 2)}`;
     const { text, isMock } = await generateJSONWithAI(prompt, systemInstruction);
 
-    let updatedData;
-    if (isMock || !text) {
-      updatedData = existingData; // Fallback to current state
-    } else {
-      try {
-        let cleaned = text.trim();
-        if (cleaned.startsWith("```")) {
-          cleaned = cleaned.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
-        }
-        cleaned = cleaned.trim();
-        updatedData = JSON.parse(cleaned);
-      } catch (parseErr) {
-        console.error("Failed to parse Gemini improved JSON:", parseErr);
-        updatedData = existingData;
-      }
-    }
+    const parsedData = isMock ? existingData : parseJSONSafely(text);
+    const normalized = normalizeResumeData(parsedData) as unknown as Prisma.InputJsonValue;
 
     const updatedDoc = await prisma.resumeBuilderDocument.update({
-      where: { id: id },
+      where: { id },
       data: {
-        structuredData: normalizeResumeData(updatedData),
+        structuredData: normalized,
       },
     });
 
-    // Create ActivityLog entry
     await prisma.activityLog.create({
       data: {
         userId: user.id,
@@ -131,8 +122,17 @@ Return the updated structured resume JSON matching this schema exactly:
     });
 
     return NextResponse.json({ success: true, document: updatedDoc });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (error instanceof AIConfigurationError) {
+      return NextResponse.json(
+        { error: error.message, code: "AI_NOT_CONFIGURED" },
+        { status: 503 }
+      );
+    }
     console.error("Failed to improve resume with AI:", error);
-    return NextResponse.json({ error: error.message || "Failed to rewrite resume with AI." }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to rewrite resume with AI." },
+      { status: 500 }
+    );
   }
 }

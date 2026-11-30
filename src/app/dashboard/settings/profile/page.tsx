@@ -33,7 +33,7 @@ export default function SettingsProfilePage() {
         }
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [setTheme]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -79,7 +79,9 @@ export function safeArray(value: unknown): string[] {
   return single ? [single] : [];
 }
 
-export function normalizeCertification(value: any): { name: string; issuer: string; year: string } {
+type RawRecord = Record<string, unknown>;
+
+export function normalizeCertification(value: unknown): { name: string; issuer: string; year: string } {
   if (!value) {
     return { name: "", issuer: "", year: "" };
   }
@@ -90,16 +92,19 @@ export function normalizeCertification(value: any): { name: string; issuer: stri
     if (Array.isArray(value)) {
       return { name: renderText(value), issuer: "", year: "" };
     }
+    const obj = value as RawRecord;
     return {
-      name: renderText(value.name || value.title || value.certName || ""),
-      issuer: renderText(value.issuer || value.organization || value.authority || ""),
-      year: renderText(value.year || value.date || value.issueDate || "")
+      name: renderText(obj.name || obj.title || obj.certName || ""),
+      issuer: renderText(obj.issuer || obj.organization || obj.authority || ""),
+      year: renderText(obj.year || obj.date || obj.issueDate || ""),
     };
   }
   return { name: String(value), issuer: "", year: "" };
 }
 
-export function normalizeExperience(value: any): any {
+export function normalizeExperience(
+  value: unknown
+): NormalizedResumeData["experience"][number] {
   if (!value || typeof value !== "object") {
     return {
       role: "",
@@ -107,54 +112,61 @@ export function normalizeExperience(value: any): any {
       location: "",
       startDate: "",
       endDate: "",
-      bullets: []
+      bullets: [],
     };
   }
+  const obj = value as RawRecord;
   return {
-    role: renderText(value.role || value.jobTitle || value.title || ""),
-    company: renderText(value.company || value.employer || ""),
-    location: renderText(value.location || value.city || ""),
-    startDate: renderText(value.startDate || value.start || ""),
-    endDate: renderText(value.endDate || value.end || ""),
-    bullets: safeArray(value.bullets || value.description || value.highlights || [])
+    role: renderText(obj.role || obj.jobTitle || obj.title || ""),
+    company: renderText(obj.company || obj.employer || ""),
+    location: renderText(obj.location || obj.city || ""),
+    startDate: renderText(obj.startDate || obj.start || ""),
+    endDate: renderText(obj.endDate || obj.end || ""),
+    bullets: safeArray(obj.bullets || obj.description || obj.highlights || []),
   };
 }
 
-export function normalizeProject(value: any): any {
+export function normalizeProject(
+  value: unknown
+): NormalizedResumeData["projects"][number] {
   if (!value || typeof value !== "object") {
     return {
       name: "",
       techStack: [],
       description: "",
-      bullets: []
+      bullets: [],
     };
   }
+  const obj = value as RawRecord;
   return {
-    name: renderText(value.name || value.title || ""),
-    techStack: safeArray(value.techStack || value.technologies || value.skills || []),
-    description: renderText(value.description || value.summary || ""),
-    bullets: safeArray(value.bullets || value.highlights || [])
+    name: renderText(obj.name || obj.title || ""),
+    techStack: safeArray(obj.techStack || obj.technologies || obj.skills || []),
+    description: renderText(obj.description || obj.summary || ""),
+    bullets: safeArray(obj.bullets || obj.highlights || []),
   };
 }
 
-export function normalizeEducation(value: any): any {
+export function normalizeEducation(
+  value: unknown
+): NormalizedResumeData["education"][number] {
   if (!value || typeof value !== "object") {
     return {
       degree: "",
       institution: "",
       year: "",
-      score: ""
+      score: "",
     };
   }
+  const obj = value as RawRecord;
   return {
-    degree: renderText(value.degree || value.major || value.fieldOfStudy || ""),
-    institution: renderText(value.institution || value.school || value.university || ""),
-    year: renderText(value.year || value.date || value.graduationYear || ""),
-    score: renderText(value.score || value.gpa || value.grade || "")
+    degree: renderText(obj.degree || obj.major || obj.fieldOfStudy || ""),
+    institution: renderText(obj.institution || obj.school || obj.university || ""),
+    year: renderText(obj.year || obj.date || obj.graduationYear || ""),
+    score: renderText(obj.score || obj.gpa || obj.grade || ""),
   };
 }
 
-export function normalizeResumeData(data: unknown): any {
+export function normalizeResumeData(data: unknown): NormalizedResumeData {
   if (!data || typeof data !== "object") {
     return {
       personalInfo: {
@@ -165,7 +177,7 @@ export function normalizeResumeData(data: unknown): any {
         location: "",
         linkedin: "",
         github: "",
-        portfolio: ""
+        portfolio: "",
       },
       summary: "",
       skills: {
@@ -173,7 +185,7 @@ export function normalizeResumeData(data: unknown): any {
         backend: [],
         database: [],
         tools: [],
-        other: []
+        other: [],
       },
       experience: [],
       projects: [],
@@ -181,14 +193,16 @@ export function normalizeResumeData(data: unknown): any {
       certifications: [],
       achievements: [],
       languages: [],
-      keywords: []
+      keywords: [],
     };
   }
 
-  const raw = data as Record<string, any>;
+  const raw = data as RawRecord;
 
-  // Personal Info
-  const rawPersonalInfo = raw.personalInfo || {};
+  const rawPersonalInfo =
+    raw.personalInfo && typeof raw.personalInfo === "object"
+      ? (raw.personalInfo as RawRecord)
+      : {};
   const personalInfo = {
     fullName: renderText(rawPersonalInfo.fullName || ""),
     jobTitle: renderText(rawPersonalInfo.jobTitle || ""),
@@ -197,50 +211,33 @@ export function normalizeResumeData(data: unknown): any {
     location: renderText(rawPersonalInfo.location || ""),
     linkedin: renderText(rawPersonalInfo.linkedin || ""),
     github: renderText(rawPersonalInfo.github || ""),
-    portfolio: renderText(rawPersonalInfo.portfolio || "")
+    portfolio: renderText(rawPersonalInfo.portfolio || ""),
   };
 
-  // Summary
   const summary = renderText(raw.summary || "");
 
-  // Skills
-  const rawSkills = raw.skills || {};
+  const rawSkills =
+    raw.skills && typeof raw.skills === "object" ? (raw.skills as RawRecord) : {};
   const skills = {
     frontend: safeArray(rawSkills.frontend || []),
     backend: safeArray(rawSkills.backend || []),
     database: safeArray(rawSkills.database || []),
     tools: safeArray(rawSkills.tools || []),
-    other: safeArray(rawSkills.other || [])
+    other: safeArray(rawSkills.other || []),
   };
 
-  // Experience
   const experience = Array.isArray(raw.experience)
     ? raw.experience.map(normalizeExperience)
     : [];
-
-  // Projects
   const projects = Array.isArray(raw.projects)
     ? raw.projects.map(normalizeProject)
     : [];
-
-  // Education
   const education = Array.isArray(raw.education)
     ? raw.education.map(normalizeEducation)
     : [];
-
-  // Certifications
   const certifications = Array.isArray(raw.certifications)
     ? raw.certifications.map(normalizeCertification)
     : [];
-
-  // Achievements
-  const achievements = safeArray(raw.achievements || []);
-
-  // Languages
-  const languages = safeArray(raw.languages || []);
-
-  // Keywords
-  const keywords = safeArray(raw.keywords || []);
 
   return {
     personalInfo,
@@ -250,12 +247,12 @@ export function normalizeResumeData(data: unknown): any {
     projects,
     education,
     certifications,
-    achievements,
-    languages,
-    keywords
+    achievements: safeArray(raw.achievements || []),
+    languages: safeArray(raw.languages || []),
+    keywords: safeArray(raw.keywords || []),
   };
 }
 
-export function normalizeStringArray(value: any): string[] {
+export function normalizeStringArray(value: unknown): string[] {
   return safeArray(value);
 }

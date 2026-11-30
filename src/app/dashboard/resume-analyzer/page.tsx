@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Info,
   FileText,
+  Download,
 } from "lucide-react";
 
 interface Resume {
@@ -102,8 +103,8 @@ export default function ResumeAnalyzerPage() {
 
       setAnalysis(data.analysis);
       setActiveTab("overview");
-    } catch (err: any) {
-      setError(err.message || "An error occurred during analysis.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "An error occurred during analysis.");
     } finally {
       setLoading(false);
     }
@@ -224,6 +225,13 @@ export default function ResumeAnalyzerPage() {
                       ? `Blended estimate: 40% Deterministic (${analysis.deterministicRubric.totalScore}/100) + 60% Semantic AI (${analysis.semanticScore ?? analysis.score}/100).`
                       : "Estimated resume readiness score."}
                   </p>
+                  <a
+                    href={`/api/analysis/resume/${analysis.id}/pdf`}
+                    className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold border border-primary/20 transition-colors"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download PDF Report</span>
+                  </a>
                 </div>
               </div>
 

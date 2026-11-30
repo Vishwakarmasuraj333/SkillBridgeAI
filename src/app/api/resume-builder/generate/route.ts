@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -123,7 +124,7 @@ You MUST return a valid JSON object matching this schema exactly:
       structuredData = parseJSONSafely(text);
     }
 
-    const normalized = normalizeResumeData(structuredData);
+    const normalized = normalizeResumeData(structuredData) as unknown as Prisma.InputJsonValue;
 
     const doc = await prisma.resumeBuilderDocument.create({
       data: {

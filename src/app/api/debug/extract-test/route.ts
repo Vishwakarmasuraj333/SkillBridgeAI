@@ -1,9 +1,9 @@
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
-import { extractResumeText } from "@/lib/resume-extractor";
-
-export const runtime = "nodejs";
+import { extractResumeText, ExtractionError } from "@/lib/resume-extractor";
 
 export async function POST(req: Request) {
   if (process.env.NODE_ENV === "production") {
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
-    
+
     if (!file) {
       return NextResponse.json({ error: "No file provided in form field 'file'" }, { status: 400 });
     }
@@ -34,21 +34,25 @@ export async function POST(req: Request) {
       const result = await extractResumeText({
         buffer,
         fileName: file.name,
-        mimeType: file.type || "application/pdf"
+        mimeType: file.type || "application/pdf",
       });
       text = result.text;
       method = result.method;
       pdfParseTextLength = result.pdfParseTextLength || 0;
       geminiAttempted = result.geminiAttempted || false;
       geminiTextLength = result.geminiTextLength || 0;
-    } catch (err: any) {
-      return NextResponse.json({
-        success: false,
-        error: err.message || String(err),
-        pdfParseTextLength: err.pdfParseTextLength || 0,
-        geminiAttempted: err.geminiAttempted || false,
-        geminiTextLength: err.geminiTextLength || 0
-      }, { status: 422 });
+    } catch (err: unknown) {
+      const extractionErr = err instanceof ExtractionError ? err : null;
+      return NextResponse.json(
+        {
+          success: false,
+          error: err instanceof Error ? err.message : String(err),
+          pdfParseTextLength: extractionErr?.pdfParseTextLength || 0,
+          geminiAttempted: extractionErr?.geminiAttempted || false,
+          geminiTextLength: extractionErr?.geminiTextLength || 0,
+        },
+        { status: 422 }
+      );
     }
 
     return NextResponse.json({
@@ -59,9 +63,12 @@ export async function POST(req: Request) {
       geminiAttempted: geminiAttempted || method.startsWith("gemini"),
       geminiTextLength: geminiTextLength || (method.startsWith("gemini") ? text.length : 0),
       method,
-      preview: text.substring(0, 300)
+      preview: text.substring(0, 300),
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || String(error) }, { status: 500 });
+  } catch (error: unknown) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : String(error) },
+      { status: 500 }
+    );
   }
 }

@@ -3,6 +3,7 @@
 import React from "react";
 import { templatesListRegistry } from "@/lib/resume-templates/template-registry";
 import { ResumeTemplateRenderer } from "@/components/resume-builder/templates/ResumeTemplateRenderer";
+import type { TemplateProps } from "./types";
 
 export const templatesList = templatesListRegistry.map(t => ({
   id: t.id,
@@ -11,11 +12,11 @@ export const templatesList = templatesListRegistry.map(t => ({
   category: t.category,
   description: t.description,
   previewImage: "",
-  component: (props: any) => (
+  component: (props: TemplateProps) => (
     <ResumeTemplateRenderer
       templateId={t.id}
       resumeData={props.data}
       mode="preview"
     />
-  )
+  ),
 }));

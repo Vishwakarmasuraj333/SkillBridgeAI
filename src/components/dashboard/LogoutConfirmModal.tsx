@@ -35,8 +35,12 @@ export default function LogoutConfirmModal({
     setLoading(true);
     try {
       await onConfirm();
-    } catch (err: any) {
-      setError(err?.message || "Something went wrong during sign out. Please try again.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong during sign out. Please try again."
+      );
       setLoading(false);
     }
   };

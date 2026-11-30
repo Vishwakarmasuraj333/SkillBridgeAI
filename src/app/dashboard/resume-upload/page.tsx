@@ -48,7 +48,14 @@ export default function ResumeUploadPage() {
   const [success, setSuccess] = useState("");
   const [uploadedResumeId, setUploadedResumeId] = useState<string | null>(null);
   const [showManualPasteButton, setShowManualPasteButton] = useState(false);
-  const [debugInfo, setDebugInfo] = useState<any>(null);
+  const [debugInfo, setDebugInfo] = useState<{
+    fileName?: string;
+    mimeType?: string;
+    size?: number;
+    pdfParseTextLength?: number;
+    geminiAttempted?: boolean;
+    geminiTextLength?: number;
+  } | null>(null);
 
   // Modal preview states
   const [previewResume, setPreviewResume] = useState<Resume | null>(null);
@@ -62,7 +69,7 @@ export default function ResumeUploadPage() {
   const fetchResumes = async () => {
     try {
       const response = await fetch("/api/resumes");
-      const data = await response.json();
+      const data = (await response.json()) as { resumes?: Resume[] };
       if (response.ok) {
         setResumes(data.resumes || []);
       }
@@ -72,7 +79,21 @@ export default function ResumeUploadPage() {
   };
 
   useEffect(() => {
-    fetchResumes();
+    let active = true;
+    (async () => {
+      try {
+        const response = await fetch("/api/resumes");
+        const data = (await response.json()) as { resumes?: Resume[] };
+        if (active && response.ok) {
+          setResumes(data.resumes || []);
+        }
+      } catch (err) {
+        console.error("Failed to load resumes:", err);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -164,7 +185,7 @@ export default function ResumeUploadPage() {
           } else {
             setError(`Resume saved successfully, but auto-analysis failed: ${analysisData.error || "AI query failed"}. You can analyze it manually.`);
           }
-        } catch (analysisErr) {
+        } catch {
           setError("Resume saved successfully, but auto-analysis failed. You can analyze it manually later.");
         } finally {
           setAnalyzingAfterUpload(false);
@@ -172,8 +193,8 @@ export default function ResumeUploadPage() {
       }
 
       window.dispatchEvent(new Event("resumeChanged"));
-    } catch (err: any) {
-      setError(err.message || "An error occurred during upload.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "An error occurred during upload.");
     } finally {
       setUploading(false);
     }
@@ -242,7 +263,7 @@ export default function ResumeUploadPage() {
           } else {
             setError(`Resume saved successfully, but auto-analysis failed: ${analysisData.error || "AI query failed"}. You can analyze it manually.`);
           }
-        } catch (analysisErr) {
+        } catch {
           setError("Resume saved successfully, but auto-analysis failed. You can analyze it manually later.");
         } finally {
           setAnalyzingAfterUpload(false);
@@ -250,8 +271,8 @@ export default function ResumeUploadPage() {
       }
 
       window.dispatchEvent(new Event("resumeChanged"));
-    } catch (err: any) {
-      setError(err.message || "An error occurred while saving resume.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "An error occurred while saving resume.");
     } finally {
       setSavingText(false);
     }
@@ -279,8 +300,8 @@ export default function ResumeUploadPage() {
       setResumes((prev) => prev.filter((r) => r.id !== id));
       
       window.dispatchEvent(new Event("resumeChanged"));
-    } catch (err: any) {
-      setError(err.message || "Could not delete resume.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not delete resume.");
     } finally {
       setDeletingId(null);
       setConfirmDeleteId(null);
@@ -299,7 +320,7 @@ export default function ResumeUploadPage() {
       } else {
         setPreviewText(data.error || "Failed to load parsed text.");
       }
-    } catch (err) {
+    } catch {
       setPreviewText("An error occurred while loading parsed text.");
     } finally {
       setLoadingPreview(false);
@@ -384,7 +405,7 @@ export default function ResumeUploadPage() {
                     <p className="font-bold">Debug Info:</p>
                     <p>Filename: {debugInfo.fileName}</p>
                     <p>Mime: {debugInfo.mimeType}</p>
-                    <p>Size: {(debugInfo.size / 1024 / 1024).toFixed(3)} MB</p>
+                    <p>Size: {((debugInfo.size ?? 0) / 1024 / 1024).toFixed(3)} MB</p>
                     <p>pdf-parse chars: {debugInfo.pdfParseTextLength}</p>
                     <p>Gemini vision attempted: {String(debugInfo.geminiAttempted)}</p>
                     <p>Gemini vision text length: {debugInfo.geminiTextLength}</p>

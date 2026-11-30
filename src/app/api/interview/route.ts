@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -15,9 +16,15 @@ export async function GET(req: Request) {
       where: {
         userId: user.id,
       },
+      include: {
+        answers: {
+          orderBy: { createdAt: "desc" },
+        },
+      },
       orderBy: {
         createdAt: "desc",
       },
+      take: 30,
     });
 
     return NextResponse.json({ sessions });

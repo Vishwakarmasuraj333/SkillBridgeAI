@@ -31,7 +31,7 @@ async function handlePdfDownload(req: Request, id: string) {
       return NextResponse.json({ success: false, message: "Document not found." }, { status: 404 });
     }
 
-    let structuredData = builderDoc.structuredData as any;
+    let structuredData = builderDoc.structuredData as Record<string, unknown> | null;
     const templateId = builderDoc.templateId || "classic-clean";
 
     // 3. Robust Check: If structuredData is empty, build a fallback structure from available document fields
@@ -64,7 +64,7 @@ async function handlePdfDownload(req: Request, id: string) {
         data: normalizedData,
         templateId,
       });
-    } catch (renderError: any) {
+    } catch (renderError: unknown) {
       console.error("[PDF_RENDER_RENDER_ERROR] pdf-lib drawer failed, running basic fallback:", renderError);
       
       // Basic fallback generation using plain classic template
@@ -117,11 +117,12 @@ async function handlePdfDownload(req: Request, id: string) {
       },
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const errObj = error instanceof Error ? error : null;
     console.error("[PDF_DOWNLOAD_ERROR]", {
-      name: error?.name,
-      message: error?.message,
-      stack: error?.stack,
+      name: errObj?.name,
+      message: errObj?.message || String(error),
+      stack: errObj?.stack,
     });
     
     return NextResponse.json({

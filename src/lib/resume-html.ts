@@ -37,10 +37,10 @@ const FONTS = {
 
 export function renderResumeHtml(
   templateId: string,
-  rawStructuredData: any,
+  rawStructuredData: unknown,
   isPremiumUser: boolean
 ): string {
-  const data: any = normalizeResumeData(rawStructuredData);
+  const data = normalizeResumeData(rawStructuredData);
   const { personalInfo, summary, skills, experience, projects, education, certifications, achievements } = data;
 
   // Resolve active template settings
@@ -84,7 +84,7 @@ export function renderResumeHtml(
     return `
       <div class="section">
         <div class="section-title" style="color: ${primaryColor}; border-bottom-color: ${primaryColor};">Professional Experience</div>
-        ${experience.map((exp: any) => `
+        ${experience.map((exp) => `
           <div class="item" style="margin-bottom: 10px; page-break-inside: avoid;">
             <div class="item-header" style="display: flex; justify-content: space-between; font-size: 10.5px; font-weight: bold;">
               <span><strong style="color: #111827;">${safeText(exp.role)}</strong> at <strong>${safeText(exp.company)}</strong></span>
@@ -107,7 +107,7 @@ export function renderResumeHtml(
     return `
       <div class="section">
         <div class="section-title" style="color: ${primaryColor}; border-bottom-color: ${primaryColor};">Projects</div>
-        ${projects.map((proj: any) => `
+        ${projects.map((proj) => `
           <div class="item" style="margin-bottom: 10px; page-break-inside: avoid;">
             <div class="item-header" style="display: flex; justify-content: space-between; font-size: 10.5px; font-weight: bold;">
               <span><strong style="color: #111827;">${safeText(proj.name)}</strong></span>
@@ -130,7 +130,7 @@ export function renderResumeHtml(
     return `
       <div class="section">
         <div class="section-title" style="color: ${primaryColor}; border-bottom-color: ${primaryColor};">Education</div>
-        ${education.map((edu: any) => `
+        ${education.map((edu) => `
           <div class="item-header" style="display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 4px; page-break-inside: avoid;">
             <span><strong>${safeText(edu.degree)}</strong> - <em>${safeText(edu.institution)}</em> ${edu.score ? `(${safeText(edu.score)})` : ''}</span>
             <span style="color: #6b7280; font-weight: 500;">${safeText(edu.year)}</span>
@@ -208,7 +208,7 @@ export function renderResumeHtml(
             <div>
               <div style="font-size: 9px; font-weight: bold; color: #ffffff; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.3); padding-bottom: 3px; margin-bottom: 8px;">Education</div>
               <div style="font-size: 8px; line-height: 1.4;">
-                ${education.map((edu: any) => `
+                ${education.map((edu) => `
                   <div style="margin-bottom: 6px;">
                     <p style="font-weight: bold; margin: 0;">${safeText(edu.degree)}</p>
                     <p style="margin: 0; opacity: 0.9;">${safeText(edu.institution)}</p>

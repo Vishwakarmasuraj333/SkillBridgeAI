@@ -1,12 +1,12 @@
 "use client";
 
 import React from "react";
-import { templatesListRegistry, TemplateConfig } from "@/lib/resume-templates/template-registry";
+import { templatesListRegistry } from "@/lib/resume-templates/template-registry";
 import { normalizeResumeData, renderText, normalizeStringArray } from "@/lib/resume-normalizer";
 
 interface ResumeTemplateRendererProps {
   templateId: string;
-  resumeData: any;
+  resumeData: unknown;
   mode?: "preview" | "pdf" | "editor";
 }
 
@@ -27,22 +27,21 @@ const PALETTES = {
   minimal: { primary: "#000000", accent: "#374151", text: "#171717", bg: "#ffffff", border: "#e5e5e5" }
 };
 
-const FONTS = {
-  sans: "font-family: 'Inter', system-ui, -apple-system, sans-serif;",
-  serif: "font-family: 'Lora', Georgia, 'Times New Roman', serif;",
-  mono: "font-family: 'Fira Code', 'Courier New', monospace;"
+const FONT_FAMILIES = {
+  sans: "'Inter', system-ui, -apple-system, sans-serif",
+  serif: "'Lora', Georgia, 'Times New Roman', serif",
+  mono: "'Fira Code', 'Courier New', monospace",
 };
 
 export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview" }: ResumeTemplateRendererProps) {
   const data = normalizeResumeData(resumeData);
-  const { personalInfo, summary, skills, experience, projects, education, certifications, achievements } = data;
+  const { personalInfo, summary, skills, experience, projects, education } = data;
 
   const template = templatesListRegistry.find(t => t.id === templateId) || templatesListRegistry[0];
   const palette = PALETTES[template.colorPalette] || PALETTES.indigo;
-  const fontStyle = FONTS[template.fontStyle] || FONTS.sans;
+  const fontFamily = FONT_FAMILIES[template.fontStyle] || FONT_FAMILIES.sans;
 
-  // Render text safety
-  const displayVal = (val: any) => renderText(val);
+  const displayVal = (val: unknown) => renderText(val);
 
   // Apply layout CSS styles
   const isPrint = mode === "pdf";
@@ -79,7 +78,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
       {experience && experience.length > 0 && (
         <div style={{ marginBottom: "15px" }}>
           <div style={{ fontSize: "10.5px", fontWeight: "bold", textTransform: "uppercase", borderBottom: `1px solid ${palette.border}`, paddingBottom: "2px", marginBottom: "6px", color: palette.primary }}>Work History</div>
-          {experience.map((exp: any, idx: number) => (
+          {experience.map((exp, idx) => (
             <div key={idx} style={{ marginBottom: "10px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", fontWeight: "bold", color: "#111827" }}>
                 <span>{displayVal(exp.role)} - {displayVal(exp.company)}</span>
@@ -101,7 +100,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
       {projects && projects.length > 0 && (
         <div style={{ marginBottom: "15px" }}>
           <div style={{ fontSize: "10.5px", fontWeight: "bold", textTransform: "uppercase", borderBottom: `1px solid ${palette.border}`, paddingBottom: "2px", marginBottom: "6px", color: palette.primary }}>Technical Projects</div>
-          {projects.map((proj: any, idx: number) => (
+          {projects.map((proj, idx) => (
             <div key={idx} style={{ marginBottom: "10px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", fontWeight: "bold", color: "#111827" }}>
                 <span>{displayVal(proj.name)}</span>
@@ -120,7 +119,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
         </div>
       )}
 
-      {skills && (Object.values(skills).some((arr: any) => arr && arr.length > 0)) && (
+      {skills && (Object.values(skills).some((arr) => arr && arr.length > 0)) && (
         <div style={{ marginBottom: "15px" }}>
           <div style={{ fontSize: "10.5px", fontWeight: "bold", textTransform: "uppercase", borderBottom: `1px solid ${palette.border}`, paddingBottom: "2px", marginBottom: "6px", color: palette.primary }}>Skills Profile</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "9px" }}>
@@ -135,7 +134,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
       {education && education.length > 0 && (
         <div>
           <div style={{ fontSize: "10.5px", fontWeight: "bold", textTransform: "uppercase", borderBottom: `1px solid ${palette.border}`, paddingBottom: "2px", marginBottom: "6px", color: palette.primary }}>Education</div>
-          {education.map((edu: any, idx: number) => (
+          {education.map((edu, idx) => (
             <div key={idx} style={{ display: "flex", justifyContent: "space-between", fontSize: "9.5px", marginBottom: "4px" }}>
               <span><strong>{displayVal(edu.degree)}</strong> at {displayVal(edu.institution)} {edu.score ? `(${displayVal(edu.score)})` : ""}</span>
               <span style={{ color: "#4b5563" }}>{displayVal(edu.year)}</span>
@@ -163,11 +162,11 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
           </div>
         </div>
 
-        {skills && (Object.values(skills).some((arr: any) => arr && arr.length > 0)) && (
+        {skills && (Object.values(skills).some((arr) => arr && arr.length > 0)) && (
           <div style={{ marginBottom: "20px" }}>
             <div style={{ fontSize: "9px", fontWeight: "bold", textTransform: "uppercase", borderBottom: "1px solid rgba(255,255,255,0.3)", paddingBottom: "3px", marginBottom: "8px" }}>Skills</div>
             <div style={{ fontSize: "8px", display: "flex", flexDirection: "column", gap: "4px" }}>
-              {Object.entries(skills).map(([cat, list]: [string, any]) => {
+              {Object.entries(skills).map(([cat, list]) => {
                 const arr = normalizeStringArray(list);
                 if (arr.length === 0) return null;
                 return (
@@ -183,7 +182,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
         {education && education.length > 0 && (
           <div>
             <div style={{ fontSize: "9px", fontWeight: "bold", textTransform: "uppercase", borderBottom: "1px solid rgba(255,255,255,0.3)", paddingBottom: "3px", marginBottom: "8px" }}>Education</div>
-            {education.map((edu: any, idx: number) => (
+            {education.map((edu, idx) => (
               <div key={idx} style={{ fontSize: "8px", marginBottom: "8px" }}>
                 <p style={{ fontWeight: "bold", margin: 0 }}>{displayVal(edu.degree)}</p>
                 <p style={{ margin: "2px 0 0 0", color: palette.border }}>{displayVal(edu.institution)}</p>
@@ -205,7 +204,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
         {experience && experience.length > 0 && (
           <div style={{ marginBottom: "20px" }}>
             <div style={{ fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", borderBottom: `2px solid ${palette.primary}`, paddingBottom: "3px", marginBottom: "8px", color: palette.primary }}>Professional Experience</div>
-            {experience.map((exp: any, idx: number) => (
+            {experience.map((exp, idx) => (
               <div key={idx} style={{ marginBottom: "12px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", fontWeight: "bold", color: "#111827" }}>
                   <span>{displayVal(exp.role)} at {displayVal(exp.company)}</span>
@@ -227,7 +226,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
         {projects && projects.length > 0 && (
           <div style={{ marginBottom: "20px" }}>
             <div style={{ fontSize: "11px", fontWeight: "bold", textTransform: "uppercase", borderBottom: `2px solid ${palette.primary}`, paddingBottom: "3px", marginBottom: "8px", color: palette.primary }}>Key Projects</div>
-            {projects.map((proj: any, idx: number) => (
+            {projects.map((proj, idx) => (
               <div key={idx} style={{ marginBottom: "12px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", fontWeight: "bold", color: "#111827" }}>
                   <span>{displayVal(proj.name)}</span>
@@ -253,7 +252,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
   const renderDeveloper = () => (
     <div style={{ padding: "30px", color: "#1e293b", backgroundColor: "#ffffff" }}>
       <div style={{ border: `1px solid ${palette.border}`, borderRadius: "6px", backgroundColor: "#f8fafc", padding: "15px", marginBottom: "20px" }}>
-        <div style={{ fontSize: "9px", color: palette.primary, marginBottom: "4px", opacity: 0.8 }}>// cat contact_info.json</div>
+        <div style={{ fontSize: "9px", color: palette.primary, marginBottom: "4px", opacity: 0.8 }}>{"// cat contact_info.json"}</div>
         <h1 style={{ fontSize: "20px", fontWeight: "bold", color: "#0f172a", margin: 0 }}>{displayVal(personalInfo.fullName)}</h1>
         <p style={{ fontSize: "11px", color: palette.primary, fontWeight: "bold", margin: "2px 0 8px 0" }}>{displayVal(personalInfo.jobTitle)}</p>
         <div style={{ fontSize: "9px", color: "#475569" }}>
@@ -271,7 +270,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
       {experience && experience.length > 0 && (
         <div style={{ marginBottom: "15px" }}>
           <div style={{ fontSize: "10px", fontWeight: "bold", color: palette.primary, borderBottom: `1px solid ${palette.border}`, paddingBottom: "2px", marginBottom: "6px" }}>&gt;_ Experience</div>
-          {experience.map((exp: any, idx: number) => (
+          {experience.map((exp, idx) => (
             <div key={idx} style={{ marginBottom: "10px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "9.5px", fontWeight: "bold" }}>
                 <span>{displayVal(exp.role)} @ {displayVal(exp.company)}</span>
@@ -292,7 +291,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
       {projects && projects.length > 0 && (
         <div style={{ marginBottom: "15px" }}>
           <div style={{ fontSize: "10px", fontWeight: "bold", color: palette.primary, borderBottom: `1px solid ${palette.border}`, paddingBottom: "2px", marginBottom: "6px" }}>&gt;_ Tech_Stack_Projects</div>
-          {projects.map((proj: any, idx: number) => (
+          {projects.map((proj, idx) => (
             <div key={idx} style={{ marginBottom: "10px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "9.5px", fontWeight: "bold" }}>
                 <span>{displayVal(proj.name)}</span>
@@ -311,16 +310,16 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
         </div>
       )}
 
-      {skills && (Object.values(skills).some((arr: any) => arr && arr.length > 0)) && (
+      {skills && (Object.values(skills).some((arr) => arr && arr.length > 0)) && (
         <div style={{ marginBottom: "15px" }}>
           <div style={{ fontSize: "10px", fontWeight: "bold", color: palette.primary, borderBottom: `1px solid ${palette.border}`, paddingBottom: "2px", marginBottom: "6px" }}>&gt;_ Skills_Manifest</div>
           <div style={{ fontSize: "9px" }}>
-            {Object.entries(skills).map(([cat, list]: [string, any]) => {
+            {Object.entries(skills).map(([cat, list]) => {
               const arr = normalizeStringArray(list);
               if (arr.length === 0) return null;
               return (
                 <p key={cat} style={{ margin: "3px 0" }}>
-                  <strong>const {cat}</strong> = ["{arr.join('", "')}"];
+                  <strong>const {cat}</strong> = [&quot;{arr.join('", "')}&quot;];
                 </p>
               );
             })}
@@ -331,7 +330,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
       {education && education.length > 0 && (
         <div>
           <div style={{ fontSize: "10px", fontWeight: "bold", color: palette.primary, borderBottom: `1px solid ${palette.border}`, paddingBottom: "2px", marginBottom: "6px" }}>&gt;_ Education</div>
-          {education.map((edu: any, idx: number) => (
+          {education.map((edu, idx) => (
             <div key={idx} style={{ display: "flex", justifyContent: "space-between", fontSize: "9px", margin: "3px 0" }}>
               <span><strong>{displayVal(edu.degree)}</strong> - {displayVal(edu.institution)}</span>
               <span style={{ color: "#64748b" }}>{displayVal(edu.year)}</span>
@@ -416,7 +415,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
         {experience && experience.length > 0 && (
           <div style={{ marginBottom: sectionMargin }}>
             <div style={{ fontSize: fontSizeTitle, fontWeight: "bold", textTransform: "uppercase", borderBottom: `1.5px solid #111827`, paddingBottom: "2px", marginBottom: "5px", color: "#111827" }}>Experience</div>
-            {experience.map((exp: any, idx: number) => (
+            {experience.map((exp, idx) => (
               <div key={idx} style={{ marginBottom: itemMargin }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: fontSizeBody, fontWeight: "bold", color: "#111827" }}>
                   <span>{displayVal(exp.role)} at {displayVal(exp.company)}</span>
@@ -438,7 +437,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
         {projects && projects.length > 0 && (
           <div style={{ marginBottom: sectionMargin }}>
             <div style={{ fontSize: fontSizeTitle, fontWeight: "bold", textTransform: "uppercase", borderBottom: `1.5px solid #111827`, paddingBottom: "2px", marginBottom: "5px", color: "#111827" }}>Projects</div>
-            {projects.map((proj: any, idx: number) => (
+            {projects.map((proj, idx) => (
               <div key={idx} style={{ marginBottom: itemMargin }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: fontSizeBody, fontWeight: "bold", color: "#111827" }}>
                   <span>{displayVal(proj.name)}</span>
@@ -457,7 +456,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
           </div>
         )}
 
-        {skills && (Object.values(skills).some((arr: any) => arr && arr.length > 0)) && (
+        {skills && (Object.values(skills).some((arr) => arr && arr.length > 0)) && (
           <div style={{ marginBottom: sectionMargin }}>
             <div style={{ fontSize: fontSizeTitle, fontWeight: "bold", textTransform: "uppercase", borderBottom: `1.5px solid #111827`, paddingBottom: "2px", marginBottom: "5px", color: "#111827" }}>Skills</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", fontSize: fontSizeBody }}>
@@ -472,7 +471,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
         {education && education.length > 0 && (
           <div>
             <div style={{ fontSize: fontSizeTitle, fontWeight: "bold", textTransform: "uppercase", borderBottom: `1.5px solid #111827`, paddingBottom: "2px", marginBottom: "5px", color: "#111827" }}>Education</div>
-            {education.map((edu: any, idx: number) => (
+            {education.map((edu, idx) => (
               <div key={idx} style={{ display: "flex", justifyContent: "space-between", fontSize: fontSizeBody, marginBottom: "4px" }}>
                 <span><strong>{displayVal(edu.degree)}</strong> at {displayVal(edu.institution)} {edu.score ? `(${displayVal(edu.score)})` : ""}</span>
                 <span style={{ color: "#4b5563" }}>{displayVal(edu.year)}</span>
@@ -497,7 +496,7 @@ export function ResumeTemplateRenderer({ templateId, resumeData, mode = "preview
         width: "100%",
         height: "100%",
         boxSizing: "border-box",
-        fontStyle,
+        fontFamily,
         WebkitFontSmoothing: "antialiased"
       }}
       className={`resume-template-container template-${templateId}`}

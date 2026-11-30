@@ -25,6 +25,7 @@ export default async function DashboardLayout({
           id: true,
           email: true,
           name: true,
+          role: true,
           themePreference: true,
           isPremium: true,
         },
@@ -57,6 +58,9 @@ export default async function DashboardLayout({
     { name: "History", href: "/dashboard/history", icon: "history" },
     { name: "Billing", href: "/dashboard/billing", icon: "billing" },
     { name: "Settings", href: "/dashboard/settings", icon: "settings" },
+    ...(user.role === "ADMIN"
+      ? [{ name: "Admin Console", href: "/dashboard/admin", icon: "admin" }]
+      : []),
   ];
 
   return (

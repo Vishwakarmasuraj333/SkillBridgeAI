@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const mysql = require("mysql2/promise");
 require("dotenv").config();
 
@@ -15,7 +16,7 @@ async function testConnection() {
     const cleanUrl = dbUrl.trim();
     urlObj = new URL(cleanUrl.startsWith("mysql://") ? cleanUrl : `mysql://${cleanUrl}`);
     maskedUrl = `${urlObj.protocol}//${urlObj.username}:******@${urlObj.host}${urlObj.pathname}${urlObj.search}`;
-  } catch (e) {
+  } catch {
     maskedUrl = dbUrl.replace(/:([^:@]+)@/, ":******@");
   }
 
@@ -60,7 +61,9 @@ async function testConnection() {
     if (connection) {
       try {
         await connection.end();
-      } catch (e) {}
+      } catch {
+        // ignore close error
+      }
     }
 
     console.error(`\n❌ Connection failed!`);

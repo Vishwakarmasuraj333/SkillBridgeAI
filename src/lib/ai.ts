@@ -260,12 +260,14 @@ export async function generateInterviewQuestionsAI(
   resumeText: string,
   role: string,
   level: string,
-  type: string
+  type: string,
+  questionCount = 6
 ) {
-  const promptInput = `RESUME:\n${resumeText}\n\nTARGET ROLE: ${role}\nLEVEL: ${level}\nTYPE FOCUS: ${type}`;
+  const count = Math.min(10, Math.max(3, Math.round(questionCount)));
+  const promptInput = `RESUME:\n${resumeText}\n\nTARGET ROLE: ${role}\nLEVEL: ${level}\nTYPE FOCUS: ${type}\nQUESTION COUNT: ${count}`;
   const { text, isMock, model, provider } = await generateJSONWithAI(
     promptInput,
-    buildInterviewGeneratorPrompt({ role, level, type })
+    buildInterviewGeneratorPrompt({ role, level, type, questionCount: count })
   );
 
   if (isMock) {
