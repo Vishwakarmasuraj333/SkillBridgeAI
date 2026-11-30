@@ -5,6 +5,13 @@ import { buildInterviewGeneratorPrompt } from "../src/lib/prompts/career-prompts
 import { normalizeResumeData } from "../src/lib/resume-normalizer.ts";
 import { fetchMlService } from "../src/lib/ml-client.ts";
 import { escapeHtml } from "../src/lib/security/html-escape.ts";
+import {
+  buildAnalysisScoreSeries,
+  buildApplicationStatusSeries,
+  calculateRoadmapCompletion,
+  getWindowStartUtc,
+  parseDateRangeDays,
+} from "../src/lib/analytics/summary.ts";
 
 test("Interview prompt builder clamps configurable question count between 3 and 10", () => {
   const lowPrompt = buildInterviewGeneratorPrompt({
@@ -66,4 +73,39 @@ test("HTML escaping neutralizes quotes, ampersands, and script vectors", () => {
   assert.ok(out.includes("&lt;img"));
   assert.ok(out.includes("&amp;"));
   assert.ok(out.includes("&quot;"));
+});
+
+test("Analytics summary helpers enforce UTC ranges, filter out-of-window/invalid dates, and handle zero-data", () => {
+  assert.equal(parseDateRangeDays("7"), 7);
+  assert.equal(parseDateRangeDays("90"), 90);
+  assert.equal(parseDateRangeDays("invalid"), 30);
+
+  const ref = new Date("2026-11-30T15:20:00Z");
+  const start7 = getWindowStartUtc(7, ref);
+  assert.equal(start7.toISOString(), "2026-11-24T00:00:00.000Z");
+
+  const statusSeries = buildApplicationStatusSeries([
+    { status: "applied", count: 3 },
+    { status: "OFFER", count: 1 },
+  ]);
+  assert.equal(statusSeries.length, 6);
+  assert.equal(statusSeries.find((s) => s.status === "APPLIED")?.count, 3);
+  assert.equal(statusSeries.find((s) => s.status === "SAVED")?.count, 0);
+
+  const scoreSeries = buildAnalysisScoreSeries(
+    [
+      { createdAt: "2026-11-28T10:00:00Z", type: "RESUME_ANALYSIS", score: 82, matchPercentage: null },
+      { createdAt: "2026-11-01T10:00:00Z", type: "JOB_MATCH", score: 50, matchPercentage: 65 }, // outside 7d window
+      { createdAt: "not-a-date", type: "RESUME_ANALYSIS", score: 90, matchPercentage: null },
+    ],
+    start7
+  );
+  assert.equal(scoreSeries.length, 1);
+  assert.equal(scoreSeries[0]?.score, 82);
+
+  assert.deepEqual(calculateRoadmapCompletion([]), { completed: 0, total: 0, percentage: 0 });
+  assert.deepEqual(
+    calculateRoadmapCompletion([{ isCompleted: true }, { isCompleted: false }, { isCompleted: true }]),
+    { completed: 2, total: 3, percentage: 67 }
+  );
 });

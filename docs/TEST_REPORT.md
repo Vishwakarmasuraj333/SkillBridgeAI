@@ -11,9 +11,10 @@
 | --- | --- | :---: | --- |
 | TypeScript Strict Check | `npx tsc --noEmit` | `0` | **0 errors** across the entire workspace |
 | Full-Repo ESLint | `npm run lint` | `0` | **0 errors, 0 warnings** across all `src/` and `scripts/` files |
-| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **16 passed, 0 failed, 0 skipped** in `538.3ms` (uses mock stream in unit suite) |
-| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe -v` | `0` | **5 passed, 0 failed** in `4.16s` |
-| Full Production Build | `npm run build` | `0` | Prisma Client `v6.19.3` generated (`212ms`); `next build` compiled in `18.1s`, TS finished in `12.1s`, generated 33 static/SSG pages + all dynamic & API routes |
+| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **17 passed, 0 failed, 0 skipped** in `627.3ms` (uses mock stream in unit suite) |
+| Live Cross-User Isolation & Security | `node tests/live-isolation.mjs` | `0` | Verified User A cannot read/modify/delete User B's resume, CRM job app, or chat; zero-data analytics consistency; invalid `.exe` upload rejected (`400`) |
+| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe -v` | `0` | **5 passed, 0 failed** in `4.11s` |
+| Full Production Build | `npm run build` | `0` | Prisma Client `v6.19.3` generated (`225ms`); `next build` compiled in `25.3s`, TS finished in `13.0s`, generated 33 static/SSG pages + all dynamic & API routes |
 
 ---
 

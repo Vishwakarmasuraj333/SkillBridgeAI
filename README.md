@@ -1,177 +1,49 @@
-# SkillBridge AI – Resume Analyzer and Interview Coach
+# SkillBridge AI 2.0 — Intelligent Career & Developer Intelligence Platform
 
-SkillBridge AI is a professional, production-style full-stack SaaS platform built with the Next.js App Router, TypeScript, Tailwind CSS, and Prisma ORM on a MySQL database, powered by the Gemini AI API. It helps candidates optimize their resumes for Applicant Tracking Systems (ATS), match targeted job descriptions, draft custom cover letters, and prepare for interviews with an interactive coach.
+SkillBridge AI is a full-stack Next.js App Router, Prisma/MySQL, Google Gemini (`@google/genai`), and Python scikit-learn Career Intelligence platform built for academic M.Sc. IT demonstration, portfolio showcase, and reproducible AI/ML experimentation.
 
-## Key Features
+## Core Capabilities
 
-1. **AI Resume Analyzer**: Parses PDF resumes, returns an ATS score (0-100), summarizes profile contents, extracts key strengths/weaknesses, lists suggestions, and provides a final improvement checklist.
-2. **Job Description Matcher**: Compares your resume to any pasted job description, calculating match percentages, listing matching vs. missing skills, identifying experience gaps, and offering resume enhancement tips.
-3. **AI Cover Letter Generator**: Generates professional, company-tailored cover letters based on your resume and job description, with an editable layout and copy-to-clipboard functionality.
-4. **Interactive Interview Coach**: Dynamically builds HR, technical, and project-based interview prep sets tailored to your resume, role, and difficulty level (Beginner, Intermediate, Advanced) with toggleable sample answers.
-5. **Platform History**: Logs user session actions and stores all past analyses, letters, and coaching questions with dates, search filtering, and single-item deletion.
-6. **Dark/Light SaaS UI**: A portfolio-ready interface with responsive sidebar layouts, glassmorphism components, hover micro-animations, and client-side theme controls.
+1. **Gemini Career Copilot (`/dashboard/assistant`)**: Streaming server-side `@google/genai` assistant (`v1beta`), persistent Prisma conversation history, rename/pin/search/archive/delete, message edit & resubmit, regenerate, stop generation, feedback, attachment extraction (`.pdf`, `.txt`, `.md`, code), and ownership-checked SkillBridge workspace tools.
+2. **Resume Intelligence & Builder (`/dashboard/resume-upload`, `/dashboard/resume-analyzer`, `/dashboard/resume-builder`)**: Secure PDF/DOCX/image extraction (`pdf-parse`, `mammoth`, Gemini OCR fallback) + manual paste fallback, deterministic ATS rubric + semantic AI scoring, downloadable PDF analysis reports (`/api/analysis/resume/[id]/pdf`), and 10 resume builder templates with `pdf-lib` export and version snapshots.
+3. **Job Matcher & Application CRM (`/dashboard/job-matcher`)**: Explainable resume vs. user-supplied job description matching, missing requirement breakdown, match PDF report export, and full Application CRM pipeline (`SAVED`, `APPLIED`, `ASSESSMENT`, `INTERVIEW`, `OFFER`, `REJECTED`) with search, status filters, deadlines, notes, and status history.
+4. **GitHub Project Analyzer (`/dashboard/github-analyzer`)**: Safe public repo metadata/README/file analysis, secret pattern scanner with redaction, prompt-injection delimiters, and saved timestamped `RepositoryScan` reports.
+5. **AI Mock Interview & Career Roadmap (`/dashboard/interview-coach`, `/dashboard/career-roadmap`)**: Configurable difficulty, focus (`Technical`, `Project Based` viva, `HR`, `Behavioral`, `Mixed`), question count (`3`–`10`), countdown timer, saved practice answers & rubric feedback, plus 12-week skill-gap roadmaps.
+6. **Python ML Research Service (`ml-service/`)**: FastAPI microservice (`:8001`) with reproducible scikit-learn TF-IDF classification (`job_posting_risk_classifier`), baseline comparisons, and TF-IDF cosine skill overlap matching.
+7. **Real-Data Workspace Analytics & Security**: User-scoped Recharts analytics on `/dashboard` (`7D`/`30D`/`90D`), HttpOnly JWT sessions, Google OAuth PKCE support, JSON personal data export (`/api/user/export`), account deletion, and server-enforced `ADMIN` console (`/dashboard/admin`).
 
 ---
 
 ## Tech Stack
 
-*   **Frontend**: Next.js App Router, React 19, TypeScript, Tailwind CSS (v4), Lucide Icons
-*   **Backend**: Next.js API Route Handlers (REST Architecture)
-*   **Authentication**: JWT Session Cookies, Bcryptjs Password Hashing
-*   **Database**: MySQL with Prisma ORM (v7)
-*   **AI Integration**: `@google/generative-ai` (Gemini 1.5 Flash) with fallback mock engines
-*   **Utilities**: `pdf-parse` for text extraction
+- **Frontend:** Next.js `16.2.9` (App Router, Turbopack), React `19.2.4`, TypeScript strict mode, Tailwind CSS `v4`, Recharts, Lucide React
+- **Backend & ORM:** Next.js Node Route Handlers, Prisma `^6.2.1` (`6.19.3`), MySQL / MariaDB / TiDB, Zod validation
+- **AI & Parsing:** `@google/genai` (`gemini-2.5-flash` / `gemini-2.5-flash-lite`), `pdf-parse`, `mammoth`, `pdf-lib`
+- **ML Microservice:** Python `3.14` / FastAPI / scikit-learn / joblib / pytest
 
 ---
 
-## Folder Structure
+## Quick Local Setup
 
-```text
-├── prisma/
-│   ├── schema.prisma        # Prisma Database Models
-│   └── migrations/          # SQL Database Migrations
-├── src/
-│   ├── app/
-│   │   ├── (auth)/          # Authenticated Layout Group (Login / Register)
-│   │   ├── api/             # API Route Handlers (Auth, Resumes, AI, History)
-│   │   ├── dashboard/       # Protect Dashboard Layout & Subpages
-│   │   ├── globals.css      # CSS styling (Tailwind v4 theme variables)
-│   │   ├── layout.tsx       # Root layout configuration & SEO tags
-│   │   └── page.tsx         # SaaS Landing Page
-│   ├── lib/
-│   │   ├── auth.ts          # Session helper utilities & JWT sign/verify
-│   │   ├── db.ts            # Prisma client instance with MariaDB driver adapter
-│   │   └── gemini.ts        # Gemini AI prompt helpers & mock fallbacks
-│   └── generated/
-│       └── prisma/          # Auto-generated Prisma client classes
-├── .env.example             # Configuration environment variable template
-├── prisma.config.ts         # Prisma v7 connection settings
-├── next.config.ts           # Next.js configurations (excludes pdf-parse)
-└── tsconfig.json            # TypeScript path configurations
-```
+```powershell
+# 1. Configure environment (never commit .env)
+copy .env.example .env
 
----
-
-## Environment Variables
-
-Create a `.env` file in the root directory and configure the variables:
-
-```env
-# Database Connection URL (MySQL)
-DATABASE_URL="mysql://username:password@localhost:3306/skillbridge_db"
-
-# JWT Authentication secret
-JWT_SECRET="your-jwt-session-secret-key"
-
-# Gemini AI Studio Key (Retrieve from Google AI Studio)
-GEMINI_API_KEY="your-gemini-api-key"
-
-# OpenAI Key (Optional fallback)
-OPENAI_API_KEY="your-openai-api-key"
-```
-
----
-
-## Installation and Setup
-
-### 1. Install Dependencies
-Run from the root directory:
-```bash
+# 2. Install Node deps & push Prisma schema
 npm install
-```
-
-### 2. Configure Database
-Ensure your MySQL server is running and the database specified in your `DATABASE_URL` is created.
-
-Apply migrations to initialize the database tables:
-```bash
-npx prisma migrate dev --name init
-```
-
-### 3. Generate Client
-Re-generate the client typing maps:
-```bash
 npx prisma generate
-```
+npx prisma db push
+node prisma/seed.mjs   # optional dev sample account: demo.student@skillbridge.local
 
-### 4. Run Development Server
-```bash
+# 3. Start Python ML microservice (:8001)
+cd ml-service
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001
+
+# 4. Run web app (:3000) and verification checks
 npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
----
-
-## API Routes
-
-| Method | Route | Description | Auth Required |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | User signup & sets auth cookie | No |
-| `POST` | `/api/auth/login` | User signin & sets auth cookie | No |
-| `POST` | `/api/auth/logout` | User signout & deletes cookie | Yes |
-| `GET` | `/api/auth/me` | Fetch logged-in user profile status | Yes |
-| `POST` | `/api/resumes/upload` | Parse PDF and extract plain text | Yes |
-| `GET` | `/api/resumes` | Retrieve list of user's resumes | Yes |
-| `POST` | `/api/analysis/resume` | Scan resume for ATS score & checklist | Yes |
-| `POST` | `/api/analysis/job-match` | Compare resume with pasted job scope | Yes |
-| `POST` | `/api/interview/generate` | Generate targeted coach interview sets | Yes |
-| `POST` | `/api/cover-letter/generate` | Draft custom targeted cover letters | Yes |
-| `GET` | `/api/history` | Retrieve user history checklists | Yes |
-| `DELETE` | `/api/history/:id` | Delete history item (`?type=...`) | Yes |
-
----
-
-## Deployment Notes
-
-### Vercel Deployment
-
-To deploy this project to Vercel:
-1. Ensure your codebase is pushed to a remote GitHub repository.
-2. Link your Vercel account to GitHub and import the project.
-3. Configure your Environment Variables in the Vercel Project Settings.
-
-#### Required Vercel Environment Variables:
-```env
-DATABASE_URL=mysql://tsqrydGHgY6E2hj.root:PASSWORD@gateway01.ap-southeast-1.prod.alicloud.tidbcloud.com:4000/skillbridge_db?sslaccept=strict
-JWT_SECRET=production_secret
-GEMINI_API_KEY=your_gemini_key
-GEMINI_MODEL=gemini-2.5-flash
-APP_URL=https://skill-bridge-ai-omega.vercel.app
-OPENAI_API_KEY=
-OPENAI_MODEL=gpt-4o-mini
-LOCAL_DEMO_PAYMENT=false
+npx tsc --noEmit
+npm run lint
+npm test
 ```
 
-> [!WARNING]
-> - **TiDB Configuration**: When setting up the connection, the database name must be `skillbridge_db`, not `sys` or `mysql`.
-> - **TiDB Password**: Replace `PASSWORD` with your real TiDB password. Do not leave the placeholder `<PASSWORD>` or `PASSWORD` in production.
-> - **Connection Type & Public Endpoint**: The connection type must be **Public**, and the **Public Endpoint** must be enabled on your TiDB Cloud Starter dashboard.
-> - **Authorized Networks**: Ensure that your TiDB Cloud cluster's Authorized IP Networks allow Vercel's incoming connections (setting it to `0.0.0.0/0` allows Vercel serverless functions).
-> - **Environment Values**: Vercel environment values should not have wrapping quotes (e.g. use `mysql://...` rather than `"mysql://..."`).
-> - **URL Encoding**: If your password contains special characters (like `@`, `:`, `/`, `?`, `#`, `&`, `%`), they must be URL-encoded.
-> - **Re-deployment**: After editing environment variables on Vercel, you must manually redeploy the project for the environment configurations to take effect.
-> - **Database Sync**: Run `npx prisma db push` once locally against the target database URL to generate schemas and initialize tables.
-
----
-
-## Security Warning
-
-> [!IMPORTANT]
-> **DO NOT** commit the `.env` file containing database passwords, API credentials, or JWT secrets to your git repository. Verify that `.gitignore` contains `.env` and `.env.*` rules before executing any pushes.
-
----
-
-## Screenshots & Interface Placeholder
-
-![SkillBridge AI Interface Mockup](https://images.unsplash.com/photo-1586281380349-632531db7ed4?q=80&w=1000&auto=format&fit=crop)
-
----
-
-## Future Improvements
-
-*   **PDF Downloader**: PDF download is fully optimized using server-side Puppeteer engines.
-*   **Resume Builder Templates**: Added 10 interactive free and premium templates (Classic Clean, Modern Blue, Minimal ATS, Executive Pro, Creative Sidebar, Developer Dark, Corporate Elite, Elegant Serif, Tech Gradient, Compact One Page) with lock badges.
-*   **Payments Integration**: Full integration of Razorpay payments checkout (INR ₹199) with webhook verification.
-*   **Resume Editor**: Add a side-by-side rich text editor to rewrite resumes inline while receiving live score updates.
-*   **Audio Prep**: Support speech-to-text recording during interview prep.
-
+See `docs/TEST_REPORT.md`, `docs/DEPLOYMENT_GUIDE.md`, and `docs/KNOWN_LIMITATIONS.md` for full evidence and honest operational notes.

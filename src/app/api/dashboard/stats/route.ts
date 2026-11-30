@@ -1,8 +1,17 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import {
+  buildAnalysisScoreSeries,
+  buildApplicationStatusSeries,
+  calculateRoadmapCompletion,
+  formatUtcDayKey,
+  getWindowStartUtc,
+  parseDateRangeDays,
+} from "@/lib/analytics/summary";
 
 export async function GET(req: Request) {
   try {
@@ -11,50 +20,119 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // 1. Resumes count
-    const totalResumes = await prisma.resume.count({
-      where: { userId: user.id },
-    });
+    const { searchParams } = new URL(req.url);
+    const rangeDays = parseDateRangeDays(searchParams.get("days"));
+    const windowStart = getWindowStartUtc(rangeDays);
 
-    // 2. Average ATS score of analyzed resumes (excluding job matches)
-    const avgScoreResult = await prisma.resumeAnalysis.aggregate({
-      where: {
-        userId: user.id,
-        type: "RESUME_ANALYSIS",
-        score: { not: null },
-      },
-      _avg: {
-        score: true,
-      },
-    });
+    const [
+      totalResumes,
+      avgScoreResult,
+      totalInterviews,
+      totalCoverLetters,
+      totalJobMatches,
+      totalApplications,
+      totalGitHubScans,
+      totalChatConversations,
+      applicationGroups,
+      recentAnalyses,
+      recentInterviewAnswers,
+      roadmapMilestones,
+    ] = await Promise.all([
+      prisma.resume.count({ where: { userId: user.id } }),
+      prisma.resumeAnalysis.aggregate({
+        where: {
+          userId: user.id,
+          type: "RESUME_ANALYSIS",
+          score: { not: null },
+        },
+        _avg: { score: true },
+      }),
+      prisma.interviewQuestion.count({ where: { userId: user.id } }),
+      prisma.coverLetter.count({ where: { userId: user.id } }),
+      prisma.resumeAnalysis.count({
+        where: { userId: user.id, type: "JOB_MATCH" },
+      }),
+      prisma.jobApplication.count({ where: { userId: user.id } }),
+      prisma.repositoryScan.count({ where: { userId: user.id } }),
+      prisma.chatConversation.count({ where: { userId: user.id } }),
+      prisma.jobApplication.groupBy({
+        by: ["status"],
+        where: { userId: user.id },
+        _count: { _all: true },
+      }),
+      prisma.resumeAnalysis.findMany({
+        where: {
+          userId: user.id,
+          createdAt: { gte: windowStart },
+        },
+        select: {
+          createdAt: true,
+          type: true,
+          score: true,
+          matchPercentage: true,
+        },
+        orderBy: { createdAt: "asc" },
+        take: 60,
+      }),
+      prisma.interviewAnswer.findMany({
+        where: {
+          userId: user.id,
+          score: { not: null },
+          createdAt: { gte: windowStart },
+        },
+        select: {
+          createdAt: true,
+          score: true,
+        },
+        orderBy: { createdAt: "asc" },
+        take: 40,
+      }),
+      prisma.careerMilestone.findMany({
+        where: {
+          roadmap: { userId: user.id },
+        },
+        select: { isCompleted: true },
+        take: 200,
+      }),
+    ]);
 
     const averageScore = Math.round(avgScoreResult._avg.score || 0);
+    const applicationStatusSeries = buildApplicationStatusSeries(
+      applicationGroups.map((row) => ({
+        status: row.status,
+        count: row._count._all,
+      }))
+    );
+    const analysisScoreTrend = buildAnalysisScoreSeries(recentAnalyses, windowStart);
+    const interviewScoreTrend = recentInterviewAnswers
+      .map((row, idx) => ({
+        label: `#${idx + 1} (${formatUtcDayKey(row.createdAt) ?? ""})`,
+        date: formatUtcDayKey(row.createdAt) ?? "",
+        score: Math.min(100, Math.max(0, Math.round(row.score ?? 0))),
+      }))
+      .filter((item) => item.date.length === 10);
 
-    // 3. Interview coach sets count
-    const totalInterviews = await prisma.interviewQuestion.count({
-      where: { userId: user.id },
-    });
-
-    // 4. Cover letters count
-    const totalCoverLetters = await prisma.coverLetter.count({
-      where: { userId: user.id },
-    });
-
-    // 5. Job matches count
-    const totalJobMatches = await prisma.resumeAnalysis.count({
-      where: {
-        userId: user.id,
-        type: "JOB_MATCH",
-      },
-    });
+    const roadmapCompletion = calculateRoadmapCompletion(roadmapMilestones);
 
     return NextResponse.json({
+      rangeDays,
+      windowStartUtc: windowStart.toISOString(),
+      timezone: "UTC",
       stats: {
         totalResumes,
         averageScore,
         totalInterviews,
         totalCoverLetters,
         totalJobMatches,
+        totalApplications,
+        totalGitHubScans,
+        totalChatConversations,
+        roadmapCompletion,
+      },
+      charts: {
+        applicationStatusSeries,
+        analysisScoreTrend,
+        interviewScoreTrend,
       },
     });
   } catch (error) {

@@ -1,0 +1,62 @@
+name: SkillBridge AI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web-quality:
+    name: Web Lint, TypeScript, Unit Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Run TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run unit and security tests
+        run: npm test
+
+      - name: Build production Next.js bundle
+        env:
+          DATABASE_URL: "mysql://ci_user:ci_pass@127.0.0.1:3306/skillbridge_ci"
+          JWT_SECRET: "ci-build-only-placeholder-secret-not-for-production-use"
+        run: npx next build
+
+  ml-service-tests:
+    name: Python ML Pipeline Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: ml-service/requirements.txt
+
+      - name: Install ML dependencies
+        run: pip install -r ml-service/requirements.txt
+
+      - name: Run ML pytest suite
+        run: pytest ml-service/tests -v
