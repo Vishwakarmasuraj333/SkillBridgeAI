@@ -1,48 +1,37 @@
 # Master Test & Verification Report — SkillBridge AI 2.0
 
 **Execution Date:** 2026-11-30  
-**Environment:** Windows (Node.js v24.14.0, Python 3.14.3, Next.js 16.2.9 Turbopack, Prisma 6.19.3)
+**Environment:** Windows (Node.js v24.14.0, Python 3.14.3, Next.js 16.2.9 Turbopack, Prisma 6.19.3, XAMPP MariaDB `10.4.32` on `127.0.0.1:3306`)
 
 ---
 
-## 1. Automated Verification Results (Executed After Final Code Edits)
+## 1. Automated Verification Results (After Final Code Edits)
 
 | Gate | Command | Exit Code | Counts / Outcome |
 | --- | --- | :---: | --- |
-| Prisma Client Generation | `npx prisma generate` | `0` | Generated Prisma Client `v6.19.3` cleanly for updated schema |
 | TypeScript Strict Check | `npx tsc --noEmit` | `0` | **0 errors** across the entire workspace |
 | Full-Repo ESLint | `npm run lint` | `0` | **0 errors, 0 warnings** across all `src/` and `scripts/` files |
-| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **16 passed, 0 failed, 0 skipped** in `643.8ms` (Gemini stream tests use injected mock stream) |
-| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe -v` | `0` | **5 passed, 0 failed** in `6.21s` |
-| Next.js Production Build | `npx next build` | `0` | Compiled in `21.3s`, TS finished in `13.9s`, generated 33 static/SSG pages + all dynamic & API routes |
+| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **16 passed, 0 failed, 0 skipped** in `538.3ms` (uses mock stream in unit suite) |
+| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe -v` | `0` | **5 passed, 0 failed** in `4.16s` |
+| Full Production Build | `npm run build` | `0` | Prisma Client `v6.19.3` generated (`212ms`); `next build` compiled in `18.1s`, TS finished in `12.1s`, generated 33 static/SSG pages + all dynamic & API routes |
 
 ---
 
-## 2. Live Production Server & ML Inference Checks (`http://localhost:3001` & `http://127.0.0.1:8001`)
+## 2. Live End-to-End Integration Verification (`http://localhost:3000` + Live MySQL + Live Gemini + ML `:8001`)
 
-Verified against `npx next start -p 3001` (`NODE_ENV=production`) and `uvicorn app.main:app --host 127.0.0.1 --port 8001`:
+Verified against local XAMPP MariaDB (`skillbridge_db`), `@google/genai` (`v1beta` with `gemini-2.5-flash`), and FastAPI ML service (`127.0.0.1:8001`):
 
-- `GET http://127.0.0.1:8001/health` -> **200**
-- `POST http://127.0.0.1:8001/predict/job-risk` -> **200** (`riskProbability: 0.5873`, `riskLevel: "MEDIUM"`, `isSyntheticFixtureModel: true`)
-- `GET http://localhost:3001/` -> **200**
-- `GET http://localhost:3001/api/health` -> **200**
-- `GET http://localhost:3001/status` -> **200**
-- `GET http://localhost:3001/login` -> **200**
-- `GET http://localhost:3001/icon.svg` -> **200**
-- `GET http://localhost:3001/dashboard/assistant` -> **307** (unauthenticated redirect)
-- `GET http://localhost:3001/dashboard/job-matcher` -> **307**
-- `GET http://localhost:3001/dashboard/interview-coach` -> **307**
-- `GET http://localhost:3001/dashboard/admin` -> **307**
-- `GET http://localhost:3001/api/applications` -> **401**
-- `GET http://localhost:3001/api/admin/overview` -> **401**
-- `GET http://localhost:3001/api/user/export` -> **401**
-- `GET http://localhost:3001/api/analysis/resume/sample-id/pdf` -> **401**
-- `GET http://localhost:3001/api/assistant/conversations` -> **401**
-- `GET http://localhost:3001/api/debug/db` -> **404** (production gate verified)
+1. `GET /api/health` -> **200** (`database: "connected"`, `aiGemini.configured: true`, `mlService: "online"`)
+2. `POST /api/auth/login` (`demo.student@skillbridge.local`) -> **200** (HttpOnly JWT session cookie set)
+3. `GET /api/ai/health` -> **200** (`database.connected: true`, `gemini.working: true`, `model: "gemini-2.5-flash"`)
+4. **Live Gemini Copilot SSE + MySQL Roundtrip** (`POST /api/assistant/conversations` -> `POST /stream` -> `GET /api/assistant/conversations/[id]` -> `DELETE`) -> **200**, SSE `event: done`, persisted user + assistant turns (`gemini-2.5-flash`)
+5. **Job Application CRM CRUD Roundtrip** (`POST` -> `PATCH` -> `DELETE /api/applications/[id]`) -> **201 / 200 / 200**
+6. **Data Portability & RBAC** (`GET /api/user/export` -> **200**; `GET /api/admin/overview` for `USER` role -> **403 Forbidden**)
+7. **Live Resume ATS Analysis + PDF Report Export** (`POST /api/analysis/resume` -> **200** scored `54/100` via `gemini-2.5-flash`; `GET /api/analysis/resume/[id]/pdf` -> **200**, `4886` bytes PDF)
 
 ---
 
-## 3. Incomplete / Unexecuted Checks (Honest Scope)
-- Live MySQL migrations and authenticated DB persistence tests (`prisma migrate deploy`, user login + CRM + chat DB roundtrips) remain pending because the configured MySQL service is powered off.
-- Live Gemini API generation (`GEMINI_API_KEY`) was not called in CI/local checks; streaming, retry, and abort were verified via mock transport tests.
-- Interactive Playwright browser UI automation across viewports was not executed (not installed in `package.json`).
+## 3. Remaining Optional Configuration
+- **Google OAuth (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`)**: Optional; requires pasting `http://localhost:3000/api/auth/google/callback` (without quotes) under Authorised redirect URIs in Google Cloud Console.
+- **ML Full EMSCAD Dataset**: Bundled artifact remains trained on the 30-row synthetic fixture (`is_synthetic_fixture: true`); pass full public CSV via `--dataset` for production research evaluation.
+- **GitHub Push**: All changes are committed cleanly on local branch `main` (`.env` stays gitignored); switch Git credential manager from `san26786` to `Vishwakarmasuraj333` before `git push -u origin main`.

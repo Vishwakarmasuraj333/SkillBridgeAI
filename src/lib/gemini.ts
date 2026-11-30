@@ -18,7 +18,7 @@ export async function getWorkingGeminiModel(): Promise<string> {
     throw new Error("GEMINI_API_KEY is not configured.");
   }
 
-  const client = new GoogleGenAI({ apiKey });
+  const client = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
   let lastError: unknown = null;
 
   for (const modelName of getCandidateModels()) {
@@ -68,7 +68,7 @@ export async function generateGeminiContent(
     throw new Error("GEMINI_API_KEY is not configured.");
   }
 
-  const client = new GoogleGenAI({ apiKey });
+  const client = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
   const models = getCandidateModels();
   let lastError: unknown = null;
 
@@ -115,7 +115,7 @@ export async function extractTextFromFileWithGemini(
     throw new Error("GEMINI_API_KEY is not configured.");
   }
 
-  const client = new GoogleGenAI({ apiKey });
+  const client = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
   const prompt =
     "Extract all readable resume text from this file. Return only clean plain text. Do not summarize. Preserve name, email, phone, links, skills, education, experience, projects, certifications, and dates.";
 

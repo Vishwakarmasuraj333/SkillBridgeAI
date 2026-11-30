@@ -156,9 +156,14 @@ export async function* streamAssistantChat(params: {
   }
 
   const config = getGeminiChatConfig();
-  const ai = params.clientOverride ?? new GoogleGenAI({ apiKey: apiKey! });
+  const ai =
+    params.clientOverride ??
+    new GoogleGenAI({
+      apiKey: apiKey!,
+      httpOptions: { apiVersion: "v1beta" },
+    });
   const timeoutMs = params.timeoutMs ?? 45000;
-  const maxOutputTokens = params.maxOutputTokens ?? 2048;
+  const maxOutputTokens = params.maxOutputTokens ?? 4096;
 
   const contents = [
     ...params.history.map((m) => ({
