@@ -49,7 +49,7 @@ export function InteractivePreview() {
         </div>
       </div>
 
-      <div className="p-6 md:p-8">
+      <div key={active} className="p-6 md:p-8 animate-zoom-in text-left">
         {active === "resume" && (
           <div className="grid md:grid-cols-3 gap-6 items-start">
             <div className="p-5 rounded-xl bg-secondary/50 border border-border space-y-2">
@@ -66,7 +66,10 @@ export function InteractivePreview() {
                 { label: "Action Verb Density", detail: "Evaluates active engineering vocabulary" },
                 { label: "Contact & Profile Links", detail: "Validates email, phone, GitHub/LinkedIn reachability" },
               ].map((item) => (
-                <div key={item.label} className="p-4 rounded-xl border border-border bg-background/60 flex items-start gap-3">
+                <div
+                  key={item.label}
+                  className="p-4 rounded-xl border border-border bg-background/60 flex items-start gap-3 transition-colors duration-150 hover:border-primary/35"
+                >
                   <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                   <div>
                     <p className="text-sm font-semibold text-foreground">{item.label}</p>

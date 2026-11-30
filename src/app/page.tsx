@@ -15,6 +15,8 @@ import {
 import { PublicNavbar } from "@/components/public/PublicNavbar";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import { InteractivePreview } from "@/components/public/InteractivePreview";
+import { AmbientHeroBackground } from "@/components/ui/AmbientHeroBackground";
+import { ScrollReveal } from "@/components/ui/MotionPrimitives";
 
 const FAQS = [
   {
@@ -37,170 +39,175 @@ const FAQS = [
 
 export default function HomePage() {
   return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground">
+    <div className="flex flex-col min-h-screen bg-background text-foreground overflow-x-clip">
       <PublicNavbar />
 
       <main className="flex-1">
         {/* Hero */}
         <section className="relative overflow-hidden pt-20 pb-16 md:pt-28 md:pb-24">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-96 w-[44rem] rounded-full bg-primary/12 blur-3xl"
-          />
-          <div className="container mx-auto max-w-6xl px-4 sm:px-6 text-center relative">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary/25 bg-primary/10 text-xs font-semibold text-primary mb-6 animate-fade-up">
-              <span>SkillBridge AI 2.0 • Career &amp; Developer Intelligence</span>
+          <AmbientHeroBackground />
+
+          <div className="container mx-auto max-w-6xl px-4 sm:px-6 text-center relative z-10">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-primary/30 bg-primary/10 text-xs font-semibold text-primary mb-6 animate-fade-up">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse-subtle" aria-hidden="true" />
+              <span>SkillBridge AI 2.0 &bull; Career &amp; Developer Intelligence</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-foreground leading-[1.1] max-w-4xl mx-auto mb-6 animate-fade-up">
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-foreground leading-[1.1] max-w-4xl mx-auto mb-6 animate-fade-up sb-delay-1">
               Build Your Career With{" "}
               <span className="text-primary">Intelligence.</span>
             </h1>
 
-            <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed animate-fade-up">
+            <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed animate-fade-up sb-delay-2">
               Evaluate resumes with transparent ATS rubrics, inspect GitHub repositories for engineering maturity and exposed secrets, match job descriptions truthfully, practice tailored interviews, and explore reproducible ML diagnostics.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-14 animate-fade-up">
+            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-14 animate-fade-up sb-delay-3">
               <Link
                 href="/dashboard/resume-upload"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-semibold rounded-xl bg-primary text-primary-foreground hover:opacity-95 transition-all shadow-lg"
+                className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-semibold rounded-xl bg-primary text-primary-foreground sb-cta-primary shadow-lg"
               >
                 <FileText className="h-4 w-4" />
                 <span>Analyze My Resume</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1" />
               </Link>
               <Link
                 href="/dashboard/github-analyzer"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-semibold rounded-xl bg-card text-foreground border border-border hover:bg-secondary transition-all"
+                className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-semibold rounded-xl bg-card text-foreground border border-border sb-cta-secondary"
               >
-                <GitBranch className="h-4 w-4 text-primary" />
+                <GitBranch className="h-4 w-4 text-primary transition-transform duration-150 group-hover:scale-110" />
                 <span>Explore GitHub Analyzer</span>
               </Link>
             </div>
 
-            <InteractivePreview />
+            <div className="animate-fade-up sb-delay-4">
+              <InteractivePreview />
+            </div>
           </div>
         </section>
 
         {/* Core Capabilities */}
         <section className="py-20 border-t border-border bg-card/40">
           <div className="container mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="max-w-2xl mb-12">
+            <ScrollReveal className="max-w-2xl mb-12">
               <h2 className="text-3xl font-bold tracking-tight mb-3">
                 Five Integrated Intelligence Engines
               </h2>
               <p className="text-muted-foreground">
                 Designed for students, fresh graduates, and software engineers who want measurable feedback backed by real artifacts.
               </p>
-            </div>
+            </ScrollReveal>
 
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[
-                {
-                  icon: FileText,
-                  title: "Resume Intelligence & Builder",
-                  desc: "Upload PDF, DOCX, or image resumes, review a deterministic ATS rubric alongside AI suggestions, and export A4 PDFs across multiple templates.",
-                  href: "/features#resume-intelligence",
-                },
-                {
-                  icon: GitBranch,
-                  title: "GitHub Repository Analyzer",
-                  desc: "Inspect public repositories for README completeness, CI workflows, test discovery, dependency inventories, and redacted secret scanning.",
-                  href: "/features#github-analyzer",
-                },
-                {
-                  icon: GitCompare,
-                  title: "Evidence-Based Job Matcher",
-                  desc: "Compare resume skills against pasted job descriptions with missing skill identification, transferable strengths, and honest gap analysis.",
-                  href: "/features#job-matcher",
-                },
-                {
-                  icon: GraduationCap,
-                  title: "Interactive Interview Coach",
-                  desc: "Generate role- and difficulty-calibrated HR, technical, and project questions, submit answers, and receive rubric-based coaching feedback.",
-                  href: "/features#interview-coach",
-                },
-                {
-                  icon: FlaskConical,
-                  title: "ML Career Insights & Risk Engine",
-                  desc: "Dedicated FastAPI + scikit-learn service for TF-IDF job matching and suspicious job posting risk classification with documented evaluation metrics.",
-                  href: "/features#ml-insights",
-                },
-                {
-                  icon: Layers,
-                  title: "Career Roadmap & Skill Tracking",
-                  desc: "Map declared skills, resume evidence, and GitHub signals into weekly milestones and verifiable portfolio projects.",
-                  href: "/features#career-roadmap",
-                },
-              ].map((card) => {
-                const Icon = card.icon;
-                return (
-                  <Link
-                    key={card.title}
-                    href={card.href}
-                    className="p-6 rounded-2xl bg-card border border-border hover:border-primary/40 transition-all group flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="p-3 rounded-xl bg-primary/10 text-primary w-fit mb-5 group-hover:scale-105 transition-transform">
-                        <Icon className="h-6 w-6" />
+            <ScrollReveal>
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[
+                  {
+                    icon: FileText,
+                    title: "Resume Intelligence & Builder",
+                    desc: "Upload PDF, DOCX, or image resumes, review a deterministic ATS rubric alongside AI suggestions, and export A4 PDFs across multiple templates.",
+                    href: "/features#resume-intelligence",
+                  },
+                  {
+                    icon: GitBranch,
+                    title: "GitHub Repository Analyzer",
+                    desc: "Inspect public repositories for README completeness, CI workflows, test discovery, dependency inventories, and redacted secret scanning.",
+                    href: "/features#github-analyzer",
+                  },
+                  {
+                    icon: GitCompare,
+                    title: "Evidence-Based Job Matcher",
+                    desc: "Compare resume skills against pasted job descriptions with missing skill identification, transferable strengths, and honest gap analysis.",
+                    href: "/features#job-matcher",
+                  },
+                  {
+                    icon: GraduationCap,
+                    title: "Interactive Interview Coach",
+                    desc: "Generate role- and difficulty-calibrated HR, technical, and project questions, submit answers, and receive rubric-based coaching feedback.",
+                    href: "/features#interview-coach",
+                  },
+                  {
+                    icon: FlaskConical,
+                    title: "ML Career Insights & Risk Engine",
+                    desc: "Dedicated FastAPI + scikit-learn service for TF-IDF job matching and suspicious job posting risk classification with documented evaluation metrics.",
+                    href: "/features#ml-insights",
+                  },
+                  {
+                    icon: Layers,
+                    title: "Career Roadmap & Skill Tracking",
+                    desc: "Map declared skills, resume evidence, and GitHub signals into weekly milestones and verifiable portfolio projects.",
+                    href: "/features#career-roadmap",
+                  },
+                ].map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <Link
+                      key={card.title}
+                      href={card.href}
+                      className="p-6 rounded-2xl bg-card border border-border sb-card-interactive group flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="p-3 rounded-xl bg-primary/10 text-primary w-fit mb-5 transition-transform duration-200 group-hover:scale-105">
+                          <Icon className="h-6 w-6" />
+                        </div>
+                        <h3 className="text-lg font-bold mb-2">{card.title}</h3>
+                        <p className="text-sm text-muted-foreground leading-relaxed">{card.desc}</p>
                       </div>
-                      <h3 className="text-lg font-bold mb-2">{card.title}</h3>
-                      <p className="text-sm text-muted-foreground leading-relaxed">{card.desc}</p>
-                    </div>
-                    <span className="mt-5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
-                      <span>Explore capability</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
+                      <span className="mt-5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                        <span>Explore capability</span>
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-1" />
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </ScrollReveal>
           </div>
         </section>
 
         {/* How It Works */}
         <section className="py-20 border-t border-border">
           <div className="container mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="text-center max-w-2xl mx-auto mb-14">
+            <ScrollReveal className="text-center max-w-2xl mx-auto mb-14">
               <h2 className="text-3xl font-bold tracking-tight mb-3">How SkillBridge AI Works</h2>
               <p className="text-muted-foreground">
                 Every workflow connects real user artifacts to persistent database history and reproducible evaluation.
               </p>
-            </div>
+            </ScrollReveal>
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {[
-                {
-                  step: "01",
-                  title: "Connect Resume or Repo",
-                  desc: "Upload a resume (PDF/DOCX/image) or submit a public GitHub repository URL.",
-                },
-                {
-                  step: "02",
-                  title: "Deterministic + AI Audit",
-                  desc: "Run verifiable formatting, security, and structure checks paired with schema-validated AI analysis.",
-                },
-                {
-                  step: "03",
-                  title: "ML & Job Alignment",
-                  desc: "Measure TF-IDF similarity against target jobs and screen suspicious postings for scam patterns.",
-                },
-                {
-                  step: "04",
-                  title: "Iterate, Export & Practice",
-                  desc: "Edit structured resumes, export clean A4 PDFs, practice mock interviews, and track milestones.",
-                },
-              ].map((item) => (
-                <div key={item.step} className="p-6 rounded-2xl bg-card border border-border">
-                  <span className="inline-block font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-primary/10 text-primary mb-4">
-                    STEP {item.step}
-                  </span>
-                  <h3 className="text-base font-bold mb-2">{item.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
-                </div>
-              ))}
-            </div>
+            <ScrollReveal>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {[
+                  {
+                    step: "01",
+                    title: "Connect Resume or Repo",
+                    desc: "Upload a resume (PDF/DOCX/image) or submit a public GitHub repository URL.",
+                  },
+                  {
+                    step: "02",
+                    title: "Deterministic + AI Audit",
+                    desc: "Run verifiable formatting, security, and structure checks paired with schema-validated AI analysis.",
+                  },
+                  {
+                    step: "03",
+                    title: "ML & Job Alignment",
+                    desc: "Measure TF-IDF similarity against target jobs and screen suspicious postings for scam patterns.",
+                  },
+                  {
+                    step: "04",
+                    title: "Iterate, Export & Practice",
+                    desc: "Edit structured resumes, export clean A4 PDFs, practice mock interviews, and track milestones.",
+                  },
+                ].map((item) => (
+                  <div key={item.step} className="p-6 rounded-2xl bg-card border border-border transition-colors duration-200 hover:border-primary/35">
+                    <span className="inline-block font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-primary/10 text-primary mb-4">
+                      STEP {item.step}
+                    </span>
+                    <h3 className="text-base font-bold mb-2">{item.title}</h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </ScrollReveal>
           </div>
         </section>
 
@@ -228,7 +235,7 @@ export default function HomePage() {
               </ul>
               <Link
                 href="/security"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
               >
                 <Lock className="h-4 w-4" />
                 <span>Read Security Practices</span>
@@ -287,14 +294,14 @@ export default function HomePage() {
               {FAQS.map((item) => (
                 <details
                   key={item.q}
-                  className="group p-5 rounded-2xl bg-card border border-border open:border-primary/40 transition-colors"
+                  className="group p-5 rounded-2xl bg-card border border-border open:border-primary/40 hover:border-primary/30 transition-colors"
                 >
                   <summary className="flex items-center justify-between gap-3 font-semibold cursor-pointer list-none">
                     <span className="flex items-center gap-2.5">
                       <HelpCircle className="h-4 w-4 text-primary shrink-0" />
                       <span>{item.q}</span>
                     </span>
-                    <span className="text-xs font-mono text-muted-foreground group-open:rotate-45 transition-transform">+</span>
+                    <span className="text-xs font-mono text-muted-foreground group-open:rotate-45 transition-transform duration-200">+</span>
                   </summary>
                   <p className="mt-3 text-sm text-muted-foreground leading-relaxed pl-6">
                     {item.a}
@@ -317,14 +324,14 @@ export default function HomePage() {
             <div className="flex flex-wrap justify-center gap-4">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:opacity-95 transition-all"
+                className="group inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-semibold sb-cta-primary shadow-md"
               >
                 <span>Create Free Account</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1" />
               </Link>
               <Link
                 href="/pricing"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-border bg-card font-semibold hover:bg-secondary transition-all"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-border bg-card font-semibold sb-cta-secondary"
               >
                 <span>View Usage Limits</span>
               </Link>
