@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import {
   buildAnalysisScoreSeries,
   buildApplicationStatusSeries,
+  buildApplicationsOverTimeSeries,
   calculateRoadmapCompletion,
   formatUtcDayKey,
   getWindowStartUtc,
@@ -34,6 +35,7 @@ export async function GET(req: Request) {
       totalGitHubScans,
       totalChatConversations,
       applicationGroups,
+      recentApplications,
       recentAnalyses,
       recentInterviewAnswers,
       roadmapMilestones,
@@ -59,6 +61,15 @@ export async function GET(req: Request) {
         by: ["status"],
         where: { userId: user.id },
         _count: { _all: true },
+      }),
+      prisma.jobApplication.findMany({
+        where: {
+          userId: user.id,
+          createdAt: { gte: windowStart },
+        },
+        select: { createdAt: true },
+        orderBy: { createdAt: "asc" },
+        take: 150,
       }),
       prisma.resumeAnalysis.findMany({
         where: {
@@ -103,6 +114,7 @@ export async function GET(req: Request) {
         count: row._count._all,
       }))
     );
+    const applicationsOverTime = buildApplicationsOverTimeSeries(recentApplications, windowStart);
     const analysisScoreTrend = buildAnalysisScoreSeries(recentAnalyses, windowStart);
     const interviewScoreTrend = recentInterviewAnswers
       .map((row, idx) => ({
@@ -131,6 +143,7 @@ export async function GET(req: Request) {
       },
       charts: {
         applicationStatusSeries,
+        applicationsOverTime,
         analysisScoreTrend,
         interviewScoreTrend,
       },

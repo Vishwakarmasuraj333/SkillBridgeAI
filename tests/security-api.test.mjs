@@ -7,6 +7,7 @@ import { fetchMlService } from "../src/lib/ml-client.ts";
 import { escapeHtml } from "../src/lib/security/html-escape.ts";
 import {
   buildAnalysisScoreSeries,
+  buildApplicationsOverTimeSeries,
   buildApplicationStatusSeries,
   calculateRoadmapCompletion,
   getWindowStartUtc,
@@ -102,6 +103,21 @@ test("Analytics summary helpers enforce UTC ranges, filter out-of-window/invalid
   );
   assert.equal(scoreSeries.length, 1);
   assert.equal(scoreSeries[0]?.score, 82);
+
+  const appsSeries = buildApplicationsOverTimeSeries(
+    [
+      { createdAt: "2026-11-28T08:00:00Z" },
+      { createdAt: "2026-11-28T19:00:00Z" },
+      { createdAt: "2026-11-29T09:00:00Z" },
+      { createdAt: "2026-11-01T10:00:00Z" },
+      { createdAt: "invalid-date" },
+    ],
+    start7
+  );
+  assert.deepEqual(appsSeries, [
+    { date: "2026-11-28", count: 2 },
+    { date: "2026-11-29", count: 1 },
+  ]);
 
   assert.deepEqual(calculateRoadmapCompletion([]), { completed: 0, total: 0, percentage: 0 });
   assert.deepEqual(

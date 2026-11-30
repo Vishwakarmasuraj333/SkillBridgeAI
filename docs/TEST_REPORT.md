@@ -1,38 +1,46 @@
 # Master Test & Verification Report — SkillBridge AI 2.0
 
-**Execution Date:** 2026-11-30  
+**Execution Date:** 2026-12-01 (local IST)  
 **Environment:** Windows (Node.js v24.14.0, Python 3.14.3, Next.js 16.2.9 Turbopack, Prisma 6.19.3, XAMPP MariaDB `10.4.32` on `127.0.0.1:3306`)
 
 ---
 
-## 1. Automated Verification Results (After Final Code Edits)
+## 1. Automated Verification Results (Latest Run)
 
-| Gate | Command | Exit Code | Counts / Outcome |
+| Gate | Command | Exit Code | Observed Result |
 | --- | --- | :---: | --- |
-| TypeScript Strict Check | `npx tsc --noEmit` | `0` | **0 errors** across the entire workspace |
-| Full-Repo ESLint | `npm run lint` | `0` | **0 errors, 0 warnings** across all `src/` and `scripts/` files |
-| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **17 passed, 0 failed, 0 skipped** in `627.3ms` (uses mock stream in unit suite) |
-| Live Cross-User Isolation & Security | `node tests/live-isolation.mjs` | `0` | Verified User A cannot read/modify/delete User B's resume, CRM job app, or chat; zero-data analytics consistency; invalid `.exe` upload rejected (`400`) |
-| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe -v` | `0` | **5 passed, 0 failed** in `4.11s` |
-| Full Production Build | `npm run build` | `0` | Prisma Client `v6.19.3` generated (`225ms`); `next build` compiled in `25.3s`, TS finished in `13.0s`, generated 33 static/SSG pages + all dynamic & API routes |
+| TypeScript Strict Check | `npx tsc --noEmit` | `0` | **0 errors** across the workspace |
+| Full-Repo ESLint | `npm run lint` | `0` | **0 errors, 0 warnings** |
+| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **17 passed, 0 failed, 0 skipped** in `612.5388ms` (uses mocked AI stream for assistant transport unit test) |
+| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe ml-service -v` | `0` | **5 passed, 0 failed** in `4.09s` (1 FastAPI TestClient httpx deprecation warning) |
+| Full Production Build | `npm run build` (`prisma generate && next build`) | `0` | Prisma Client `v6.19.3` generated (`250ms`); Turbopack compiled in `25.6s`, TS finished in `15.7s`, 33/33 static/SSG pages + all dynamic/API routes |
+| Dependency Security Audit | `npm audit --audit-level=high` | Non-zero | **24 vulnerabilities** (`9 moderate`, `14 high`, `1 critical`) reported in lockfile dependencies (tracked in CI & security review; major upgrades withheld to avoid unrequested breaking changes) |
 
 ---
 
-## 2. Live End-to-End Integration Verification (`http://localhost:3000` + Live MySQL + Live Gemini + ML `:8001`)
+## 2. Live End-to-End & Isolation Verification (`http://localhost:3000` + Live MariaDB + Live Gemini + ML `:8001`)
 
-Verified against local XAMPP MariaDB (`skillbridge_db`), `@google/genai` (`v1beta` with `gemini-2.5-flash`), and FastAPI ML service (`127.0.0.1:8001`):
+Verified against live Next.js (`http://localhost:3000`), XAMPP MariaDB (`skillbridge_db`, 25 Prisma tables), `@google/genai` (`v1beta` with `gemini-2.5-flash`), public GitHub API, and FastAPI ML (`127.0.0.1:8001`):
 
-1. `GET /api/health` -> **200** (`database: "connected"`, `aiGemini.configured: true`, `mlService: "online"`)
-2. `POST /api/auth/login` (`demo.student@skillbridge.local`) -> **200** (HttpOnly JWT session cookie set)
-3. `GET /api/ai/health` -> **200** (`database.connected: true`, `gemini.working: true`, `model: "gemini-2.5-flash"`)
-4. **Live Gemini Copilot SSE + MySQL Roundtrip** (`POST /api/assistant/conversations` -> `POST /stream` -> `GET /api/assistant/conversations/[id]` -> `DELETE`) -> **200**, SSE `event: done`, persisted user + assistant turns (`gemini-2.5-flash`)
-5. **Job Application CRM CRUD Roundtrip** (`POST` -> `PATCH` -> `DELETE /api/applications/[id]`) -> **201 / 200 / 200**
-6. **Data Portability & RBAC** (`GET /api/user/export` -> **200**; `GET /api/admin/overview` for `USER` role -> **403 Forbidden**)
-7. **Live Resume ATS Analysis + PDF Report Export** (`POST /api/analysis/resume` -> **200** scored `54/100` via `gemini-2.5-flash`; `GET /api/analysis/resume/[id]/pdf` -> **200**, `4886` bytes PDF)
+1. **System Health (`/api/health`)**: `ok: true`, `webApp: "online"`, `database: "connected"` (`10ms`), `aiGemini.configured: true`, `googleOAuth.configured: true`, `githubApi.configured: true` (`tokenConfigured: false`), `mlService: "online"` (`5ms`).
+2. **Google OAuth PKCE Initiation (`GET /api/auth/google`)**: Returns `307` redirect to `accounts.google.com` with `code_challenge_method=S256` and `redirect_uri=http://localhost:3000/api/auth/google/callback`. *(Full interactive Google account callback sign-in requires configuring the Authorised Redirect URI and Consent Screen Test Users in Google Cloud Console and completing consent in a live browser.)*
+3. **Cross-User Isolation & Security (`node tests/live-isolation.mjs`)**: Passed (`exit code 0`) — verified cross-user read/update/delete rejection (`404`/`403`) on resumes, CRM applications, and chat conversations, zero-data analytics consistency, and invalid upload rejection (`400`).
+4. **Full 11-Journey Live E2E Suite (`node tests/live-e2e-full.mjs`)**: **Passed `11/11` (`exit code 0`)**:
+   - Journey 1: Temporary user registration, `/dashboard` (`200`), and `/api/dashboard/stats?range=30` (`200`, includes `charts.applicationsOverTime`)
+   - Journey 2: Gemini Career Copilot conversation creation + live SSE stream (`event: done`)
+   - Journey 3: Reload persisted conversation & verify saved messages (`GET /api/assistant/conversations/[id]`)
+   - Journey 4: Real generated `.pdf` upload (`/api/resumes/upload`), AI + ATS analysis (`/api/analysis/resume`), and downloadable PDF export (`/api/analysis/resume/[id]/pdf`)
+   - Journey 5: Invalid `.exe` upload rejected with HTTP `400`
+   - Journey 6: Resume vs. job description match (`/api/analysis/job-match`)
+   - Journey 7: Job Application CRM create (`201`) & status update (`200`)
+   - Journey 8: Public GitHub validation (`/api/github/validate`) & persisted scan (`/api/github/scans` for `octocat/Hello-World`)
+   - Journey 9: Configurable mock interview generation (`/api/interview/generate`) & answer evaluation (`/api/interview/feedback`)
+   - Journey 10: User profile update (`PATCH /api/user/profile`) & logout (`POST /api/auth/logout`)
+   - Journey 11: Peer account cross-user isolation checks + temporary user cleanup (`DELETE /api/user/account`)
 
 ---
 
-## 3. Remaining Optional Configuration
-- **Google OAuth (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`)**: Optional; requires pasting `http://localhost:3000/api/auth/google/callback` (without quotes) under Authorised redirect URIs in Google Cloud Console.
-- **ML Full EMSCAD Dataset**: Bundled artifact remains trained on the 30-row synthetic fixture (`is_synthetic_fixture: true`); pass full public CSV via `--dataset` for production research evaluation.
-- **GitHub Push**: All changes are committed cleanly on local branch `main` (`.env` stays gitignored); switch Git credential manager from `san26786` to `Vishwakarmasuraj333` before `git push -u origin main`.
+## 3. Verification Boundaries & Known Remaining Items
+- **Interactive Browser DevTools QA**: Automated Chrome DevTools browser session was blocked locally because Chrome was not running with `--remote-debugging-port` (`DevToolsActivePort` absent). Lighthouse scores and live browser screenshots were therefore not collected automatically.
+- **Database Target**: Active local database is XAMPP MariaDB (`10.4.32` on `127.0.0.1:3306`); external Aiven MySQL hostname (`mysql-37ec536c-itxsurajofficial-3639.i.aivencloud.com:20680`) is currently powered off/unresolvable and should be powered on before cloud switchover.
+- **ML Benchmark Dataset**: Bundled classifier metadata (`ml-service/artifacts/job_risk_metadata_v1.json`) reflects the 30-row curated synthetic fixture (`is_synthetic_fixture: true`, `8`-row test split); supply a full public EMSCAD CSV via `--dataset` for production research metrics.

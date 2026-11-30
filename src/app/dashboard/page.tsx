@@ -17,7 +17,7 @@ import {
   FlaskConical,
   Compass,
 } from "lucide-react";
-import DashboardAnalyticsCharts from "@/components/dashboard/DashboardAnalyticsCharts";
+import DashboardAnalyticsSection from "@/components/dashboard/DashboardAnalyticsSection";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -189,7 +189,7 @@ export default async function DashboardOverview() {
         </div>
       )}
 
-      <DashboardAnalyticsCharts />
+      <DashboardAnalyticsSection />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">

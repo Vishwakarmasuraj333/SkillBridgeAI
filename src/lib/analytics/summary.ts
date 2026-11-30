@@ -75,6 +75,23 @@ export function buildAnalysisScoreSeries(
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+export function buildApplicationsOverTimeSeries(
+  applications: Array<{ createdAt: Date | string }>,
+  windowStart: Date
+): Array<{ date: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const app of applications) {
+    const d = app.createdAt instanceof Date ? app.createdAt : new Date(app.createdAt);
+    if (Number.isNaN(d.getTime()) || d < windowStart) continue;
+    const key = formatUtcDayKey(d);
+    if (!key) continue;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([date, count]) => ({ date, count }));
+}
+
 export function calculateRoadmapCompletion(
   milestones: Array<{ isCompleted: boolean }>
 ): { completed: number; total: number; percentage: number } {
