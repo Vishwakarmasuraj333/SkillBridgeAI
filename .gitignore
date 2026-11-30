@@ -1,0 +1,57 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+/dist
+
+# misc
+.DS_Store
+*.pem
+*.log
+prisma/dev.db
+
+# env files
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.test
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# prisma generated
+/src/generated/prisma
+
+# python ml virtualenv & cache
+ml-service/.venv/
+ml-service/**/__pycache__/
+.pytest_cache/
+ml-service/.pytest_cache/
+
+# duplicate nested folder
+/SkillBridge-ai-main/
+
+# test artifacts
+/playwright-report/
+/test-results/

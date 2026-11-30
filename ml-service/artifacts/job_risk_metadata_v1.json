@@ -1,0 +1,112 @@
+{
+  "model_name": "job_posting_risk_classifier",
+  "version": "1.0.0",
+  "selected_estimator": "logistic_regression_baseline",
+  "trained_at": "2026-11-30T17:10:33.685177+00:00",
+  "random_seed": 42,
+  "dataset": {
+    "name": "Curated Synthetic Software-Testing Fixture",
+    "path": "job_risk_sample_fixture.csv",
+    "is_synthetic_fixture": true,
+    "total_records": 30,
+    "train_records": 22,
+    "test_records": 8,
+    "label_distribution": {
+      "legitimate_0": 16,
+      "suspicious_1": 14
+    },
+    "limitations": "Trained on a 30-row curated synthetic fixture for software verification and baseline demonstration. Do NOT treat synthetic fixture scores as real-world generalization; supply full EMSCAD CSV via --dataset for production research benchmarks."
+  },
+  "preprocessing": [
+    "Strip HTML tags and collapse whitespace",
+    "Concatenate title, description, requirements, and company_profile",
+    "Stratified 75/25 train/test split before TF-IDF fitting (zero leakage)",
+    "TF-IDF unigram+bigram vectorizer with sublinear term frequency"
+  ],
+  "selected_metrics": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "confusion_matrix": [
+      [
+        4,
+        0
+      ],
+      [
+        0,
+        4
+      ]
+    ],
+    "confusion_matrix_labels": [
+      "legitimate (0)",
+      "high_risk (1)"
+    ]
+  },
+  "baseline_comparisons": {
+    "logistic_regression_baseline": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0,
+      "confusion_matrix": [
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "confusion_matrix_labels": [
+        "legitimate (0)",
+        "high_risk (1)"
+      ]
+    },
+    "linear_svm": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0,
+      "confusion_matrix": [
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "confusion_matrix_labels": [
+        "legitimate (0)",
+        "high_risk (1)"
+      ]
+    },
+    "random_forest": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0,
+      "confusion_matrix": [
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "confusion_matrix_labels": [
+        "legitimate (0)",
+        "high_risk (1)"
+      ]
+    }
+  }
+}

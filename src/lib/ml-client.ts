@@ -1,0 +1,41 @@
+export function getMlServiceBaseUrl(): string {
+  return (process.env.ML_SERVICE_URL || "http://127.0.0.1:8001").replace(/\/$/, "");
+}
+
+export async function fetchMlService<T>(
+  path: string,
+  options?: RequestInit
+): Promise<{ ok: true; data: T } | { ok: false; error: string; status: number }> {
+  const baseUrl = getMlServiceBaseUrl();
+  try {
+    const res = await fetch(`${baseUrl}${path}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(options?.headers || {}),
+      },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      return {
+        ok: false,
+        error:
+          (errBody as { detail?: string }).detail ||
+          `ML service returned status ${res.status}`,
+        status: res.status,
+      };
+    }
+
+    const data = (await res.json()) as T;
+    return { ok: true, data };
+  } catch {
+    return {
+      ok: false,
+      error: `ML service is unreachable at ${baseUrl}. Start the FastAPI service (ml-service) to run live ML inference.`,
+      status: 503,
+    };
+  }
+}
