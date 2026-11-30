@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shield, KeyRound, Trash2, AlertCircle, CheckCircle2, Loader2, Download } from "lucide-react";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 export default function SettingsSecurityPage() {
   const router = useRouter();
@@ -108,22 +109,22 @@ export default function SettingsSecurityPage() {
           <span>Change Password</span>
         </h2>
         <div className="grid sm:grid-cols-2 gap-4">
-          <input
-            type="password"
+          <PasswordInput
+            autoComplete="current-password"
             required
             placeholder="Current password"
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
-            className="h-11 px-3.5 rounded-xl border border-input bg-background text-sm"
+            className="w-full h-11 px-3.5 rounded-xl border border-input bg-background text-sm"
           />
-          <input
-            type="password"
+          <PasswordInput
+            autoComplete="new-password"
             required
             minLength={8}
             placeholder="New password (min 8 chars)"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            className="h-11 px-3.5 rounded-xl border border-input bg-background text-sm"
+            className="w-full h-11 px-3.5 rounded-xl border border-input bg-background text-sm"
           />
         </div>
         <button

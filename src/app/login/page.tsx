@@ -5,14 +5,17 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, AlertCircle, Loader2, ShieldAlert } from "lucide-react";
 import { SkillBridgeLogo } from "@/components/brand/SkillBridgeLogo";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 const OAUTH_MESSAGES: Record<string, string> = {
   google_unconfigured:
     "Google OAuth is not configured on this server. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env (see docs/ENVIRONMENT_SETUP.md).",
   google_cancelled: "Google sign-in was cancelled before completion.",
-  google_state_mismatch: "Security state validation failed during Google OAuth callback. Please retry.",
+  google_state_mismatch:
+    "Security state validation failed during Google OAuth callback. Please retry.",
   google_unverified_email: "Your Google account email is not verified.",
-  google_auth_failed: "Google sign-in could not be verified. Check server logs and callback URL configuration.",
+  google_auth_failed:
+    "Google sign-in could not be verified. Check server logs and callback URL configuration.",
   google_invalid_callback: "Invalid Google OAuth callback parameters.",
 };
 
@@ -47,7 +50,11 @@ function LoginForm() {
         throw new Error(data.error || "Invalid credentials.");
       }
       router.refresh();
-      router.push(redirectTarget === "resume-upload" ? "/dashboard/resume-upload" : "/dashboard");
+      router.push(
+        redirectTarget === "resume-upload"
+          ? "/dashboard/resume-upload"
+          : "/dashboard",
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
     } finally {
@@ -57,7 +64,9 @@ function LoginForm() {
 
   const googleHref = redirectTarget
     ? `/api/auth/google?redirect=${encodeURIComponent(
-        redirectTarget.startsWith("/") ? redirectTarget : `/dashboard/${redirectTarget}`
+        redirectTarget.startsWith("/")
+          ? redirectTarget
+          : `/dashboard/${redirectTarget}`,
       )}`
     : "/api/auth/google";
 
@@ -73,7 +82,10 @@ function LoginForm() {
           </h1>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Or{" "}
-            <Link href="/register" className="font-semibold text-primary hover:underline">
+            <Link
+              href="/register"
+              className="font-semibold text-primary hover:underline"
+            >
               create a new SkillBridge AI account
             </Link>
           </p>
@@ -90,7 +102,9 @@ function LoginForm() {
               ) : (
                 <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
               )}
-              <span>{error || (oauthError ? OAUTH_MESSAGES[oauthError] : "")}</span>
+              <span>
+                {error || (oauthError ? OAUTH_MESSAGES[oauthError] : "")}
+              </span>
             </div>
           )}
 
@@ -121,13 +135,18 @@ function LoginForm() {
 
           <div className="relative flex items-center py-1">
             <div className="flex-grow border-t border-border" />
-            <span className="shrink mx-3 text-xs uppercase text-muted-foreground">or email</span>
+            <span className="shrink mx-3 text-xs uppercase text-muted-foreground">
+              or email
+            </span>
             <div className="flex-grow border-t border-border" />
           </div>
 
           <form className="space-y-5" onSubmit={handleSubmit}>
             <div>
-              <label htmlFor="email" className="block text-xs font-semibold text-muted-foreground mb-1.5">
+              <label
+                htmlFor="email"
+                className="block text-xs font-semibold text-muted-foreground mb-1.5"
+              >
                 Email Address
               </label>
               <input
@@ -145,17 +164,22 @@ function LoginForm() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="password" className="block text-xs font-semibold text-muted-foreground">
+                <label
+                  htmlFor="password"
+                  className="block text-xs font-semibold text-muted-foreground"
+                >
                   Password
                 </label>
-                <Link href="/forgot-password" className="text-xs font-semibold text-primary hover:underline">
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
                   Forgot password?
                 </Link>
               </div>
-              <input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 autoComplete="current-password"
                 required
                 value={password}

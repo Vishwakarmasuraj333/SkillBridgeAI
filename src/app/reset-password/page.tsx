@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { KeyRound, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { SkillBridgeLogo } from "@/components/brand/SkillBridgeLogo";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -86,9 +87,9 @@ function ResetPasswordForm() {
               <label htmlFor="new-password" className="block text-xs font-semibold text-muted-foreground mb-1.5">
                 New Password (min 8 characters)
               </label>
-              <input
+              <PasswordInput
                 id="new-password"
-                type="password"
+                autoComplete="new-password"
                 required
                 minLength={8}
                 value={password}
