@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Menu,
   X,
@@ -86,7 +86,6 @@ export default function DashboardSidebarClient({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -98,8 +97,7 @@ export default function DashboardSidebarClient({
     if (!response.ok) {
       throw new Error(data.error || "Failed to sign out from the server.");
     }
-    router.refresh();
-    router.push("/login");
+    window.location.assign("/login");
   };
 
   const segments = pathname.split("/").filter(Boolean);
@@ -316,6 +314,17 @@ export default function DashboardSidebarClient({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              href="/dashboard/resume-upload"
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-sm ${
+                pathname === "/dashboard/resume-upload"
+                  ? "bg-primary/15 text-primary border border-primary/30"
+                  : "bg-primary text-primary-foreground hover:opacity-95"
+              }`}
+            >
+              <Upload className="h-4 w-4 shrink-0" />
+              <span>Upload Resume</span>
+            </Link>
             <Link
               href="/dashboard/notifications"
               aria-label="Notifications"

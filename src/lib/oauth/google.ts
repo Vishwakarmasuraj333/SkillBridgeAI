@@ -81,7 +81,10 @@ export async function exchangeAndVerifyGoogleCode(params: {
   });
 
   if (!tokenRes.ok) {
-    throw new Error(`Google token exchange failed with status ${tokenRes.status}`);
+    const errBody = await tokenRes.text().catch(() => "");
+    throw new Error(
+      `Google token exchange failed with status ${tokenRes.status}${errBody ? `: ${errBody.slice(0, 240)}` : ""}`
+    );
   }
 
   const tokenPayload = (await tokenRes.json()) as { id_token?: string };

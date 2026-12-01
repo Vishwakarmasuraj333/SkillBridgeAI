@@ -1,7 +1,6 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { hashPassword, signToken } from "@/lib/auth";
@@ -99,16 +98,10 @@ export async function POST(req: Request) {
       logWarn("register_post_create_log_failed", { userId: user.id, error: String(logErr) });
     }
 
-    const cookieStore = await cookies();
-    cookieStore.set("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-    });
-
-    return NextResponse.json(
+    const reqUrl = new URL(req.url);
+    const isHttps =
+      reqUrl.protocol === "https:" || req.headers.get("x-forwarded-proto") === "https";
+    const response = NextResponse.json(
       {
         user: {
           id: user.id,
@@ -120,6 +113,16 @@ export async function POST(req: Request) {
       },
       { status: 201 }
     );
+
+    response.cookies.set("token", token, {
+      httpOnly: true,
+      secure: isHttps,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+
+    return response;
   } catch (error) {
     logError("register_unexpected_error", error);
     return NextResponse.json(

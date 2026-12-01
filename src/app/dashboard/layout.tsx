@@ -45,7 +45,6 @@ export default async function DashboardLayout({
     { name: "Dashboard", href: "/dashboard", icon: "dashboard" },
     { name: "AI Assistant", href: "/dashboard/assistant", icon: "assistant" },
     { name: "Document Assistant", href: "/dashboard/documents", icon: "documents" },
-    { name: "Resume Upload", href: "/dashboard/resume-upload", icon: "upload" },
     { name: "Resume Analyzer", href: "/dashboard/resume-analyzer", icon: "analysis" },
     { name: "Resume Builder", href: "/dashboard/resume-builder", icon: "builder" },
     { name: "Job Matcher", href: "/dashboard/job-matcher", icon: "match" },

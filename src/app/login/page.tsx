@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, AlertCircle, Loader2, ShieldAlert } from "lucide-react";
 import { SkillBridgeLogo } from "@/components/brand/SkillBridgeLogo";
 import { PasswordInput } from "@/components/ui/PasswordInput";
@@ -23,7 +23,6 @@ const OAUTH_MESSAGES: Record<string, string> = {
 };
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const oauthError = searchParams.get("oauth_error");
   const redirectTarget = searchParams.get("redirect");
@@ -52,8 +51,7 @@ function LoginForm() {
       if (!response.ok) {
         throw new Error(data.error || "Invalid credentials.");
       }
-      router.refresh();
-      router.push(resolveSafeRedirect(redirectTarget, "/dashboard"));
+      window.location.assign(resolveSafeRedirect(redirectTarget, "/dashboard"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
     } finally {
