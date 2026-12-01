@@ -11,7 +11,7 @@
 | --- | --- | :---: | --- |
 | TypeScript Strict Check | `npx tsc --noEmit` | `0` | **0 errors** across the workspace |
 | Full-Repo ESLint | `npm run lint` | `0` | **0 errors, 0 warnings** |
-| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **18 passed, 0 failed, 0 skipped** in `1059.0448ms` (uses mocked AI stream for assistant transport unit test) |
+| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **19 passed, 0 failed, 0 skipped** in latest verified run (uses mocked AI stream for assistant transport unit test) |
 | Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe ml-service -v` | `0` | **5 passed, 0 failed** in `4.08s` (1 FastAPI TestClient httpx deprecation warning) |
 | Full Production Build | `npm run build` (`prisma generate && next build`) | `0` | Prisma Client `v6.19.3` generated (`229ms`); Turbopack compiled in `21.7s`, TS finished in `15.5s`, 33/33 static/SSG pages + Proxy middleware + all dynamic/API routes |
 | Dependency Security Audit | `npm audit --audit-level=high` | Non-zero | **24 vulnerabilities** (`9 moderate`, `14 high`, `1 critical`) reported in lockfile dependencies (tracked in CI & security review; major upgrades withheld to avoid unrequested breaking changes) |

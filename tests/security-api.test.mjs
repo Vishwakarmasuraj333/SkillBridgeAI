@@ -6,6 +6,7 @@ import { normalizeResumeData } from "../src/lib/resume-normalizer.ts";
 import { fetchMlService } from "../src/lib/ml-client.ts";
 import { escapeHtml } from "../src/lib/security/html-escape.ts";
 import { resolveSafeRedirect } from "../src/lib/safe-redirect.ts";
+import { parseJSONSafely } from "../src/lib/json-repair.ts";
 import {
   buildAnalysisScoreSeries,
   buildApplicationsOverTimeSeries,
@@ -134,4 +135,13 @@ test("resolveSafeRedirect prevents external/protocol-relative open redirects and
   assert.equal(resolveSafeRedirect("/\\evil.com"), "/dashboard");
   assert.equal(resolveSafeRedirect("resume-upload"), "/dashboard/resume-upload");
   assert.equal(resolveSafeRedirect("/dashboard/assistant?tab=1"), "/dashboard/assistant?tab=1");
+});
+
+test("parseJSONSafely repairs fenced JSON, wrapper commentary, raw string newlines, and trailing commas", () => {
+  const messy = `Here is the generated result:\n\`\`\`json\n{\n  "role": "Backend Engineer",\n  "sampleAnswer": "Line one\nLine two\tindented",\n}\n\`\`\`\nDone!`;
+  const parsed = parseJSONSafely(messy);
+  assert.deepEqual(parsed, {
+    role: "Backend Engineer",
+    sampleAnswer: "Line one\nLine two\tindented",
+  });
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { generateGeminiContent } from "./gemini";
 import { generateOpenAIContent } from "./openai";
+import { AIProviderOutputError, parseJSONSafely } from "./json-repair";
 import {
   buildCoverLetterPrompt,
   buildInterviewGeneratorPrompt,
@@ -10,6 +11,8 @@ import {
   JOB_MATCHER_PROMPT,
   RESUME_ANALYZER_PROMPT,
 } from "./prompts/career-prompts";
+
+export { AIProviderOutputError, parseJSONSafely };
 
 export class AIConfigurationError extends Error {
   constructor(message: string) {
@@ -30,24 +33,47 @@ function isExplicitDevDemoMode(): boolean {
   return process.env.NODE_ENV !== "production" && process.env.AI_DEMO_MODE === "true";
 }
 
-export function parseJSONSafely(text: string): unknown {
-  let cleaned = text.trim();
-  if (cleaned.startsWith("```")) {
-    cleaned = cleaned.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
-  }
-  cleaned = cleaned.trim();
-  try {
-    return JSON.parse(cleaned);
-  } catch {
-    const repaired = cleaned
-      .replace(/,(\s*[}\]])/g, "$1")
-      .replace(/[\u201c\u201d]/g, '"');
+async function generateValidatedWithAI<T>(params: {
+  prompt: string;
+  systemInstruction: string;
+  schema: z.ZodType<T>;
+  createDemoData: (meta: { isMock: true; model: string; provider: string }) => T & {
+    isMock: boolean;
+    model: string;
+    provider: string;
+  };
+}): Promise<T & { isMock: boolean; model: string; provider: string }> {
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const activeSystemInstruction =
+      attempt === 0
+        ? params.systemInstruction
+        : `${params.systemInstruction}\nCRITICAL: Previous output had invalid JSON syntax. Return strictly valid RFC 8259 JSON with no markdown fences and properly escaped newlines/quotes.`;
+
+    const { text, isMock, model, provider } = await generateJSONWithAI(
+      params.prompt,
+      activeSystemInstruction
+    );
+
+    if (isMock) {
+      return params.createDemoData({ isMock: true, model, provider });
+    }
+
     try {
-      return JSON.parse(repaired);
-    } catch {
-      throw new Error("AI provider returned malformed JSON output.");
+      const parsed = params.schema.parse(parseJSONSafely(text));
+      return { ...parsed, isMock: false, model, provider };
+    } catch (err) {
+      lastError = err;
     }
   }
+
+  if (lastError instanceof AIProviderOutputError) {
+    throw lastError;
+  }
+  throw new AIProviderOutputError(
+    lastError instanceof Error ? lastError.message : "AI provider returned invalid JSON structure."
+  );
 }
 
 export async function generateJSONWithAI(
@@ -170,14 +196,12 @@ const careerRoadmapSchema = z.object({
 });
 
 export async function analyzeResumeWithAI(resumeText: string) {
-  const { text, isMock, model, provider } = await generateJSONWithAI(
-    resumeText,
-    RESUME_ANALYZER_PROMPT
-  );
-
-  if (isMock) {
-    return {
-      isMock: true,
+  const result = await generateValidatedWithAI({
+    prompt: resumeText,
+    systemInstruction: RESUME_ANALYZER_PROMPT,
+    schema: resumeAnalysisSchema,
+    createDemoData: ({ isMock, model, provider }) => ({
+      isMock,
       model,
       provider,
       score: 72,
@@ -190,24 +214,21 @@ export async function analyzeResumeWithAI(resumeText: string) {
       skillsFound: ["JavaScript", "React", "Git"],
       skillsToAdd: ["TypeScript", "Docker"],
       checklist: ["Add measurable impact metrics to 3 bullets."],
-    };
-  }
+    }),
+  });
 
-  const parsed = resumeAnalysisSchema.parse(parseJSONSafely(text));
-  const checklist = parsed.checklist || parsed.improvementChecklist || [];
-  return { ...parsed, checklist, isMock: false, model, provider };
+  const checklist = result.checklist || result.improvementChecklist || [];
+  return { ...result, checklist };
 }
 
 export async function matchResumeWithJobAI(resumeText: string, jobDescription: string) {
   const promptInput = `RESUME TEXT:\n${resumeText}\n\nJOB DESCRIPTION:\n${jobDescription}`;
-  const { text, isMock, model, provider } = await generateJSONWithAI(
-    promptInput,
-    JOB_MATCHER_PROMPT
-  );
-
-  if (isMock) {
-    return {
-      isMock: true,
+  return generateValidatedWithAI({
+    prompt: promptInput,
+    systemInstruction: JOB_MATCHER_PROMPT,
+    schema: jobMatchSchema,
+    createDemoData: ({ isMock, model, provider }) => ({
+      isMock,
       model,
       provider,
       matchPercentage: 65,
@@ -219,11 +240,8 @@ export async function matchResumeWithJobAI(resumeText: string, jobDescription: s
       improvementPoints: ["Highlight backend database projects in your resume."],
       resumeEvidence: ["Frontend project experience detected."],
       jdRequirements: ["Full-stack TypeScript and SQL database experience."],
-    };
-  }
-
-  const parsed = jobMatchSchema.parse(parseJSONSafely(text));
-  return { ...parsed, isMock: false, model, provider };
+    }),
+  });
 }
 
 export async function generateCoverLetterAI(
@@ -237,23 +255,18 @@ export async function generateCoverLetterAI(
   }
 ) {
   const promptInput = `CANDIDATE RESUME:\n${resumeText}\n\nJOB DETAILS:\nTitle: ${jobData.jobTitle}\nCompany: ${jobData.company || "Target Organization"}\nDescription: ${jobData.jobDescriptionText}`;
-  const { text, isMock, model, provider } = await generateJSONWithAI(
-    promptInput,
-    buildCoverLetterPrompt({ tone: jobData.tone, length: jobData.length })
-  );
-
-  if (isMock) {
-    return {
-      isMock: true,
+  return generateValidatedWithAI({
+    prompt: promptInput,
+    systemInstruction: buildCoverLetterPrompt({ tone: jobData.tone, length: jobData.length }),
+    schema: coverLetterSchema,
+    createDemoData: ({ isMock, model, provider }) => ({
+      isMock,
       model,
       provider,
       title: `[DEV DEMO] Cover Letter - ${jobData.jobTitle}`,
       content: `Dear Hiring Team,\n\n[DEV DEMO MODE] Sample cover letter for ${jobData.jobTitle}.\n\nSincerely,\nCandidate`,
-    };
-  }
-
-  const parsed = coverLetterSchema.parse(parseJSONSafely(text));
-  return { ...parsed, isMock: false, model, provider };
+    }),
+  });
 }
 
 export async function generateInterviewQuestionsAI(
@@ -265,14 +278,12 @@ export async function generateInterviewQuestionsAI(
 ) {
   const count = Math.min(10, Math.max(3, Math.round(questionCount)));
   const promptInput = `RESUME:\n${resumeText}\n\nTARGET ROLE: ${role}\nLEVEL: ${level}\nTYPE FOCUS: ${type}\nQUESTION COUNT: ${count}`;
-  const { text, isMock, model, provider } = await generateJSONWithAI(
-    promptInput,
-    buildInterviewGeneratorPrompt({ role, level, type, questionCount: count })
-  );
-
-  if (isMock) {
-    return {
-      isMock: true,
+  return generateValidatedWithAI({
+    prompt: promptInput,
+    systemInstruction: buildInterviewGeneratorPrompt({ role, level, type, questionCount: count }),
+    schema: interviewSetSchema,
+    createDemoData: ({ isMock, model, provider }) => ({
+      isMock,
       model,
       provider,
       role: role || "Software Engineer",
@@ -284,11 +295,8 @@ export async function generateInterviewQuestionsAI(
           sampleAnswer: "Explain requirements, trade-offs, data model, and verification strategy.",
         },
       ],
-    };
-  }
-
-  const parsed = interviewSetSchema.parse(parseJSONSafely(text));
-  return { ...parsed, isMock: false, model, provider };
+    }),
+  });
 }
 
 export async function evaluateInterviewAnswerAI(params: {
@@ -298,37 +306,30 @@ export async function evaluateInterviewAnswerAI(params: {
   level: string;
 }) {
   const promptInput = `ROLE: ${params.role}\nLEVEL: ${params.level}\nQUESTION: ${params.question}\nCANDIDATE ANSWER:\n${params.userAnswer}`;
-  const { text, isMock, model, provider } = await generateJSONWithAI(
-    promptInput,
-    INTERVIEW_FEEDBACK_PROMPT
-  );
-
-  if (isMock) {
-    return {
-      isMock: true,
+  return generateValidatedWithAI({
+    prompt: promptInput,
+    systemInstruction: INTERVIEW_FEEDBACK_PROMPT,
+    schema: interviewFeedbackSchema,
+    createDemoData: ({ isMock, model, provider }) => ({
+      isMock,
       model,
       provider,
       score: 74,
       strengths: ["Clear explanation of core concepts."],
       improvements: ["Include concrete metrics and edge-case handling."],
       followUpQuestion: "How would you test this under concurrent load?",
-    };
-  }
-
-  const parsed = interviewFeedbackSchema.parse(parseJSONSafely(text));
-  return { ...parsed, isMock: false, model, provider };
+    }),
+  });
 }
 
 export async function generateGitHubReviewAI(evidenceText: string) {
   const wrapped = `<UNTRUSTED_REPO_DATA>\n${evidenceText}\n</UNTRUSTED_REPO_DATA>`;
-  const { text, isMock, model, provider } = await generateJSONWithAI(
-    wrapped,
-    GITHUB_REVIEW_PROMPT
-  );
-
-  if (isMock) {
-    return {
-      isMock: true,
+  return generateValidatedWithAI({
+    prompt: wrapped,
+    systemInstruction: GITHUB_REVIEW_PROMPT,
+    schema: githubReviewSchema,
+    createDemoData: ({ isMock, model, provider }) => ({
+      isMock,
       model,
       provider,
       summary: "[DEV DEMO MODE] Evidence-grounded repository summary.",
@@ -339,11 +340,8 @@ export async function generateGitHubReviewAI(evidenceText: string) {
       testingRecommendations: ["Add automated unit and integration tests."],
       portfolioRoadmap: ["Add CI workflow badges and architecture diagram."],
       interviewQuestions: ["What trade-offs did you make in the data model?"],
-    };
-  }
-
-  const parsed = githubReviewSchema.parse(parseJSONSafely(text));
-  return { ...parsed, isMock: false, model, provider };
+    }),
+  });
 }
 
 export async function generateCareerRoadmapAI(input: {
@@ -357,14 +355,12 @@ DECLARED SKILLS: ${input.currentSkills.join(", ")}
 LEARNING GOALS: ${input.learningGoals || "None specified"}
 RESUME EXCERPT:\n${input.resumeExcerpt || "None provided"}`;
 
-  const { text, isMock, model, provider } = await generateJSONWithAI(
-    promptInput,
-    CAREER_ROADMAP_PROMPT
-  );
-
-  if (isMock) {
-    return {
-      isMock: true,
+  return generateValidatedWithAI({
+    prompt: promptInput,
+    systemInstruction: CAREER_ROADMAP_PROMPT,
+    schema: careerRoadmapSchema,
+    createDemoData: ({ isMock, model, provider }) => ({
+      isMock,
       model,
       provider,
       skillGapSummary: "[DEV DEMO MODE] Sample roadmap generated because AI_DEMO_MODE=true.",
@@ -384,11 +380,8 @@ RESUME EXCERPT:\n${input.resumeExcerpt || "None provided"}`;
           outcome: "Deployable backend repository with CI checks.",
         },
       ],
-    };
-  }
-
-  const parsed = careerRoadmapSchema.parse(parseJSONSafely(text));
-  return { ...parsed, isMock: false, model, provider };
+    }),
+  });
 }
 
 // Backwards-compatible aliases

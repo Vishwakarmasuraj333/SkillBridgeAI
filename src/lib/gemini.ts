@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 
-const GEMINI_TIMEOUT_MS = 25000;
+const GEMINI_TIMEOUT_MS = 35000;
 
 function getCandidateModels(): string[] {
   const configured = process.env.GEMINI_MODEL?.trim();

@@ -51,6 +51,7 @@ export function buildInterviewGeneratorPrompt(params: {
   const count = Math.min(10, Math.max(3, params.questionCount ?? 6));
   return `You are a senior technical interviewer.
 Based on the candidate's resume, target role "${params.role}", difficulty "${params.level}", and focus "${params.type}", generate exactly ${count} tailored interview questions with structured sample answers.
+Keep each sampleAnswer concise (2-4 sentences, single paragraph) and escape any quotes/newlines strictly so the output is 100% valid JSON.
 Return a strict JSON object with this exact schema:
 {
   "role": "${params.role}",
@@ -59,7 +60,7 @@ Return a strict JSON object with this exact schema:
     {
       "question": "<question text>",
       "type": "<HR | Technical | Project Based | Behavioral>",
-      "sampleAnswer": "<structured sample answer guidance>"
+      "sampleAnswer": "<concise structured sample answer guidance>"
     }
   ]
 }`;
