@@ -5,7 +5,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { AIConfigurationError, generateCareerRoadmapAI } from "@/lib/ai";
+import { generateCareerRoadmapAI } from "@/lib/ai";
+import { handleAiRouteError } from "@/lib/ai-route-error";
 
 const createRoadmapSchema = z.object({
   targetRole: z.string().trim().min(2, "Target role is required.").max(140),
@@ -102,16 +103,10 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, roadmap }, { status: 201 });
   } catch (error) {
-    if (error instanceof AIConfigurationError) {
-      return NextResponse.json(
-        { error: error.message, code: "AI_NOT_CONFIGURED" },
-        { status: 503 }
-      );
-    }
-    console.error("Career roadmap creation error:", error);
-    return NextResponse.json(
-      { error: "Failed to generate career roadmap." },
-      { status: 500 }
+    return handleAiRouteError(
+      error,
+      "Failed to generate career roadmap.",
+      "Career roadmap creation error"
     );
   }
 }

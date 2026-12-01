@@ -5,7 +5,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { AIConfigurationError, generateCoverLetterAI } from "@/lib/ai";
+import { generateCoverLetterAI } from "@/lib/ai";
+import { handleAiRouteError } from "@/lib/ai-route-error";
 
 const coverLetterSchema = z.object({
   resumeId: z.string().trim().min(1, "Resume ID is required."),
@@ -104,16 +105,10 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
-    if (error instanceof AIConfigurationError) {
-      return NextResponse.json(
-        { error: error.message, code: "AI_NOT_CONFIGURED" },
-        { status: 503 }
-      );
-    }
-    console.error("Cover letter generate API error:", error);
-    return NextResponse.json(
-      { error: "An unexpected error occurred during cover letter generation." },
-      { status: 500 }
+    return handleAiRouteError(
+      error,
+      "An unexpected error occurred during cover letter generation.",
+      "Cover letter generate API error"
     );
   }
 }

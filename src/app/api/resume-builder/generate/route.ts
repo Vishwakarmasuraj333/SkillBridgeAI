@@ -4,7 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { AIConfigurationError, generateJSONWithAI, parseJSONSafely } from "@/lib/ai";
+import { generateJSONWithAI, parseJSONSafely } from "@/lib/ai";
+import { handleAiRouteError } from "@/lib/ai-route-error";
 import { normalizeResumeData } from "@/lib/resume-normalizer";
 
 export async function POST(req: Request) {
@@ -170,16 +171,10 @@ You MUST return a valid JSON object matching this schema exactly:
 
     return NextResponse.json({ success: true, document: doc });
   } catch (error) {
-    if (error instanceof AIConfigurationError) {
-      return NextResponse.json(
-        { error: error.message, code: "AI_NOT_CONFIGURED" },
-        { status: 503 }
-      );
-    }
-    console.error("Failed to generate resume builder structured doc:", error);
-    return NextResponse.json(
-      { error: "Failed to generate professional resume." },
-      { status: 500 }
+    return handleAiRouteError(
+      error,
+      "Failed to generate professional resume.",
+      "Failed to generate resume builder structured doc"
     );
   }
 }

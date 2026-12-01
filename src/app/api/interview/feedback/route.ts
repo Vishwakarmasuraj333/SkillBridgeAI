@@ -5,7 +5,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { AIConfigurationError, evaluateInterviewAnswerAI } from "@/lib/ai";
+import { evaluateInterviewAnswerAI } from "@/lib/ai";
+import { handleAiRouteError } from "@/lib/ai-route-error";
 
 const feedbackSchema = z.object({
   sessionId: z.string().trim().min(1),
@@ -76,16 +77,10 @@ export async function POST(req: Request) {
       evaluation,
     });
   } catch (error) {
-    if (error instanceof AIConfigurationError) {
-      return NextResponse.json(
-        { error: error.message, code: "AI_NOT_CONFIGURED" },
-        { status: 503 }
-      );
-    }
-    console.error("Interview feedback error:", error);
-    return NextResponse.json(
-      { error: "Unable to evaluate interview answer." },
-      { status: 500 }
+    return handleAiRouteError(
+      error,
+      "Unable to evaluate interview answer.",
+      "Interview feedback error"
     );
   }
 }

@@ -5,11 +5,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import {
-  AIConfigurationError,
-  AIProviderOutputError,
-  generateInterviewQuestionsAI,
-} from "@/lib/ai";
+import { generateInterviewQuestionsAI } from "@/lib/ai";
+import { handleAiRouteError } from "@/lib/ai-route-error";
 
 const interviewSchema = z.object({
   resumeId: z.string().trim().min(1, "Resume ID is required."),
@@ -99,50 +96,10 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
-    if (error instanceof AIConfigurationError) {
-      return NextResponse.json(
-        { error: error.message, code: "AI_NOT_CONFIGURED" },
-        { status: 503 }
-      );
-    }
-    if (error instanceof AIProviderOutputError) {
-      return NextResponse.json(
-        {
-          error: "The AI provider returned an unreadable response while building questions. Please retry.",
-          code: "AI_OUTPUT_INVALID",
-        },
-        { status: 502 }
-      );
-    }
-    const errMsg = error instanceof Error ? error.message : "";
-    const lowerErr = errMsg.toLowerCase();
-    if (
-      lowerErr.includes("resource_exhausted") ||
-      lowerErr.includes("quota") ||
-      lowerErr.includes("429") ||
-      lowerErr.includes("rate limit")
-    ) {
-      return NextResponse.json(
-        {
-          error: "Gemini API quota or rate limit exceeded. Wait for quota reset, upgrade billing, or configure OPENAI_API_KEY in .env.",
-          code: "AI_QUOTA_EXCEEDED",
-        },
-        { status: 429 }
-      );
-    }
-    if (errMsg.includes("Gemini connection error") || errMsg.includes("timed out")) {
-      return NextResponse.json(
-        {
-          error: "Gemini API is temporarily busy or timed out. Please try again in a few seconds.",
-          code: "AI_PROVIDER_UNAVAILABLE",
-        },
-        { status: 503 }
-      );
-    }
-    console.error("Interview generate API error:", error);
-    return NextResponse.json(
-      { error: "An unexpected error occurred during interview question generation." },
-      { status: 500 }
+    return handleAiRouteError(
+      error,
+      "An unexpected error occurred during interview question generation.",
+      "Interview generate API error"
     );
   }
 }

@@ -5,7 +5,8 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { AIConfigurationError, generateJSONWithAI, parseJSONSafely } from "@/lib/ai";
+import { generateJSONWithAI, parseJSONSafely } from "@/lib/ai";
+import { handleAiRouteError } from "@/lib/ai-route-error";
 import { normalizeResumeData } from "@/lib/resume-normalizer";
 
 export async function POST(
@@ -123,16 +124,10 @@ Return the updated structured resume JSON matching this schema exactly:
 
     return NextResponse.json({ success: true, document: updatedDoc });
   } catch (error: unknown) {
-    if (error instanceof AIConfigurationError) {
-      return NextResponse.json(
-        { error: error.message, code: "AI_NOT_CONFIGURED" },
-        { status: 503 }
-      );
-    }
-    console.error("Failed to improve resume with AI:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to rewrite resume with AI." },
-      { status: 500 }
+    return handleAiRouteError(
+      error,
+      "Failed to rewrite resume with AI.",
+      "Failed to improve resume with AI"
     );
   }
 }

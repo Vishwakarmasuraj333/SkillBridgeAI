@@ -281,7 +281,17 @@ export default function DashboardSidebarClient({
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
               {segments.map((seg, idx) => {
                 const href = "/" + segments.slice(0, idx + 1).join("/");
-                const label = seg.replace(/-/g, " ");
+                const isCuid = /^c[a-z0-9]{18,}$/i.test(seg);
+                const parentSeg = idx > 0 ? segments[idx - 1] : "";
+                const label = isCuid
+                  ? parentSeg === "assistant"
+                    ? "Conversation"
+                    : parentSeg === "github-analyzer"
+                    ? "Repository Report"
+                    : parentSeg === "resume-builder"
+                    ? "Document Editor"
+                    : "Details"
+                  : seg.replace(/-/g, " ");
                 const isLast = idx === segments.length - 1;
                 return (
                   <span key={href} className="inline-flex items-center gap-1.5 capitalize truncate">
