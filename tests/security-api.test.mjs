@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { buildInterviewGeneratorPrompt } from "../src/lib/prompts/career-prompts.ts";
 import { normalizeResumeData } from "../src/lib/resume-normalizer.ts";
-import { fetchMlService } from "../src/lib/ml-client.ts";
+import { fetchMlService, buildMlServiceUrl } from "../src/lib/ml-client.ts";
 import { escapeHtml } from "../src/lib/security/html-escape.ts";
 import { resolveSafeRedirect } from "../src/lib/safe-redirect.ts";
 import { parseJSONSafely } from "../src/lib/json-repair.ts";
@@ -61,6 +61,13 @@ test("ML client handles unreachable ML endpoint gracefully with 503", async () =
   const originalUrl = process.env.ML_SERVICE_URL;
   process.env.ML_SERVICE_URL = "http://127.0.0.1:19999";
   try {
+    assert.equal(buildMlServiceUrl("/health"), "http://127.0.0.1:19999/health");
+    assert.equal(buildMlServiceUrl("experiments/latest"), "http://127.0.0.1:19999/experiments/latest");
+
+    process.env.ML_SERVICE_URL = "https://ml-service.internal/v1/";
+    assert.equal(buildMlServiceUrl("/predict/job-risk"), "https://ml-service.internal/v1/predict/job-risk");
+
+    process.env.ML_SERVICE_URL = "http://127.0.0.1:19999";
     const res = await fetchMlService("/health");
     assert.equal(res.ok, false);
     if (!res.ok) {

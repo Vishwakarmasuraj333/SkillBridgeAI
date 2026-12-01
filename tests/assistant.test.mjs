@@ -11,6 +11,8 @@ import {
   buildBoundedConversationHistory,
   buildTurnPrompt,
   generateTitleFromMessage,
+  MAX_USER_MESSAGE_CHARS,
+  validateChatMessageInput,
 } from "../src/lib/assistant/context.ts";
 import {
   sanitizeAttachmentFilename,
@@ -19,6 +21,7 @@ import {
 import { assistantToolSchema } from "../src/lib/assistant/tool-schema.ts";
 import {
   buildContextualFollowUpSuggestions,
+  canAccessConversation,
   getAvailableProvidersFromEnv,
   getSafePageGuide,
   normalizeFloatingChatError,
@@ -230,4 +233,55 @@ test("Page guide and contextual follow-up suggestions derive grounded prompts sa
     route: "/dashboard/career-roadmap",
   });
   assert.ok(followUps.length >= 2 && followUps.length <= 3);
+});
+
+test("Message validator, ownership guard, DB/auth error normalization, and route guides enforce boundaries", async () => {
+  assert.equal(validateChatMessageInput("   ").ok, false);
+  assert.equal(validateChatMessageInput(123).ok, false);
+  assert.equal(validateChatMessageInput("x".repeat(MAX_USER_MESSAGE_CHARS + 1)).ok, false);
+  const validMsg = validateChatMessageInput("  How do I index MySQL?  ");
+  assert.equal(validMsg.ok, true);
+  if (validMsg.ok) assert.equal(validMsg.text, "How do I index MySQL?");
+
+  assert.equal(canAccessConversation("user-1", "user-1"), true);
+  assert.equal(canAccessConversation("user-1", "user-2"), false);
+  assert.equal(canAccessConversation(null, "user-1"), false);
+
+  const dbErr = normalizeFloatingChatError({ code: "DATABASE_UNAVAILABLE" });
+  assert.equal(dbErr.status, 503);
+  assert.equal(dbErr.retryable, true);
+  assert.match(dbErr.error, /could not be saved/i);
+
+  const unauthErr = normalizeFloatingChatError({ code: "UNAUTHORIZED" });
+  assert.equal(unauthErr.status, 401);
+  assert.equal(unauthErr.retryable, false);
+
+  const ghGuide = getSafePageGuide("/dashboard/github-analyzer");
+  assert.equal(ghGuide.sectionName, "GitHub Portfolio Intelligence");
+  assert.ok(ghGuide.authorizedLinks.some((l) => l.href === "/dashboard/github-analyzer"));
+
+  const mockClient = {
+    models: {
+      generateContentStream: async () => {
+        async function* chunks() {
+          yield { text: "Verified " };
+          yield { text: "adapter!", usageMetadata: { totalTokenCount: 9 } };
+        }
+        return chunks();
+      },
+    },
+  };
+
+  const out = [];
+  for await (const evt of streamAssistantChat({
+    systemInstruction: "sys",
+    history: [],
+    userPrompt: "test",
+    preferredModel: "gemini-2.5-flash",
+    clientOverride: mockClient,
+  })) {
+    out.push(evt);
+  }
+  assert.equal(out.length, 3);
+  assert.equal(out[2]?.type, "done");
 });

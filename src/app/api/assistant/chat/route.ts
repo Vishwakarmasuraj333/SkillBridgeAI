@@ -17,13 +17,14 @@ import {
 import { AssistantProviderError } from "@/lib/assistant/gemini-chat";
 import {
   buildContextualFollowUpSuggestions,
+  canAccessConversation,
   getAvailableProvidersFromEnv,
   getSafePageGuide,
   normalizeFloatingChatError,
   resolveSelectedProviderModel,
 } from "@/lib/assistant/floating-logic";
 import { streamAssistantWithVerifiedProvider } from "@/lib/assistant/provider-adapter";
-import { logError } from "@/lib/logger";
+import { logError, logInfo } from "@/lib/logger";
 
 const chatPostSchema = z.object({
   conversationId: z.string().trim().min(1).max(64).optional(),
@@ -34,7 +35,8 @@ const chatPostSchema = z.object({
     .max(MAX_USER_MESSAGE_CHARS, `Message exceeds ${MAX_USER_MESSAGE_CHARS} characters.`),
   currentPath: z.string().trim().max(180).optional(),
   modelSelection: z.string().trim().max(100).optional(),
-  regenerateFromMessageId: z.string().trim().max(64).optional(),
+  regenerateFromMessageId: z.string().trim().min(1).max(64).optional(),
+  temporaryMode: z.boolean().optional(),
 });
 
 function ssePacket(event: string, data: unknown): Uint8Array {
@@ -45,6 +47,8 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const currentPath = url.searchParams.get("path") || "/";
   const conversationIdParam = url.searchParams.get("conversationId");
+  const cursor = url.searchParams.get("cursor") || undefined;
+  const limit = Math.min(30, Math.max(1, Number(url.searchParams.get("limit") || 15)));
 
   const providers = getAvailableProvidersFromEnv();
   const pageGuide = getSafePageGuide(currentPath);
@@ -57,51 +61,75 @@ export async function GET(req: Request) {
       pageGuide,
       activeConversation: null,
       conversations: [],
+      nextCursor: null,
+      dbAvailable: true,
     });
   }
 
-  const recentConversations = await prisma.chatConversation.findMany({
-    where: { userId: user.id, archivedAt: null },
-    orderBy: [{ isPinned: "desc" }, { lastMessageAt: "desc" }],
-    take: 15,
-    select: {
-      id: true,
-      title: true,
-      lastMessageAt: true,
-      updatedAt: true,
-    },
-  });
+  try {
+    const recentConversations = await prisma.chatConversation.findMany({
+      where: { userId: user.id, archivedAt: null },
+      orderBy: [{ isPinned: "desc" }, { lastMessageAt: "desc" }],
+      take: limit + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      select: {
+        id: true,
+        title: true,
+        lastMessageAt: true,
+        updatedAt: true,
+      },
+    });
 
-  const targetId = conversationIdParam || recentConversations[0]?.id || null;
-  const activeConversation = targetId
-    ? await prisma.chatConversation.findFirst({
-        where: { id: targetId, userId: user.id },
-        include: {
-          messages: {
-            orderBy: { createdAt: "asc" },
-            take: 40,
-            select: {
-              id: true,
-              role: true,
-              content: true,
-              status: true,
-              model: true,
-              errorMessage: true,
-              createdAt: true,
+    const hasMore = recentConversations.length > limit;
+    const conversations = hasMore ? recentConversations.slice(0, limit) : recentConversations;
+    const nextCursor = hasMore ? conversations[conversations.length - 1]?.id ?? null : null;
+
+    const targetId = conversationIdParam || conversations[0]?.id || null;
+    const activeConversation = targetId
+      ? await prisma.chatConversation.findFirst({
+          where: { id: targetId, userId: user.id },
+          include: {
+            messages: {
+              orderBy: { createdAt: "asc" },
+              take: 40,
+              select: {
+                id: true,
+                role: true,
+                content: true,
+                status: true,
+                model: true,
+                errorMessage: true,
+                createdAt: true,
+              },
             },
           },
-        },
-      })
-    : null;
+        })
+      : null;
 
-  return NextResponse.json({
-    authenticated: true,
-    user: { id: user.id, name: user.name },
-    providers,
-    pageGuide,
-    activeConversation,
-    conversations: recentConversations,
-  });
+    return NextResponse.json({
+      authenticated: true,
+      user: { id: user.id, name: user.name },
+      providers,
+      pageGuide,
+      activeConversation,
+      conversations,
+      nextCursor,
+      dbAvailable: true,
+    });
+  } catch (err) {
+    logError("floating_assistant_get_db_error", err, { userId: user.id });
+    return NextResponse.json({
+      authenticated: true,
+      user: { id: user.id, name: user.name },
+      providers,
+      pageGuide,
+      activeConversation: null,
+      conversations: [],
+      nextCursor: null,
+      dbAvailable: false,
+      warning: "Database is temporarily unavailable. Chat history could not be loaded.",
+    });
+  }
 }
 
 export async function POST(req: Request) {
@@ -168,108 +196,216 @@ export async function POST(req: Request) {
       );
     }
 
-    // Load or create user-owned conversation cleanly
     let conversationId = parsed.data.conversationId || null;
-    if (conversationId) {
-      const owned = await prisma.chatConversation.findFirst({
-        where: { id: conversationId, userId: user.id },
-        select: { id: true, title: true },
-      });
-      if (!owned) {
+    const persisted = !parsed.data.temporaryMode;
+    let userMsgId = `temp-u-${requestId}`;
+    let assistantMsgId = `temp-a-${requestId}`;
+    let priorMessages: Array<{ role: string; content: string; status: string }> = [];
+    let authorizedContextLines = "";
+
+    const pageGuide = getSafePageGuide(parsed.data.currentPath);
+
+    if (persisted) {
+      try {
+        if (conversationId) {
+          const owned = await prisma.chatConversation.findFirst({
+            where: { id: conversationId },
+            select: { id: true, userId: true, title: true },
+          });
+          if (!owned || !canAccessConversation(owned.userId, user.id)) {
+            return NextResponse.json(
+              { error: "Conversation not found.", code: "NOT_FOUND", requestId },
+              { status: 404, headers: { "x-request-id": requestId } }
+            );
+          }
+        } else {
+          const created = await prisma.chatConversation.create({
+            data: {
+              userId: user.id,
+              title: generateTitleFromMessage(parsed.data.message),
+            },
+          });
+          conversationId = created.id;
+        }
+
+        let reuseExistingUserMessage = false;
+        if (parsed.data.regenerateFromMessageId) {
+          const target = await prisma.chatMessage.findFirst({
+            where: {
+              id: parsed.data.regenerateFromMessageId,
+              conversationId,
+              userId: user.id,
+            },
+          });
+          if (target) {
+            await prisma.chatMessage.deleteMany({
+              where: {
+                conversationId,
+                userId: user.id,
+                createdAt: { gte: target.createdAt },
+              },
+            });
+            if (target.role === "assistant") {
+              const latestRemaining = await prisma.chatMessage.findFirst({
+                where: { conversationId, userId: user.id },
+                orderBy: { createdAt: "desc" },
+                select: { id: true, role: true, content: true },
+              });
+              if (
+                latestRemaining &&
+                latestRemaining.role === "user" &&
+                latestRemaining.content.trim() === parsed.data.message.trim()
+              ) {
+                reuseExistingUserMessage = true;
+                userMsgId = latestRemaining.id;
+              }
+            }
+          }
+        }
+
+        const [loadedPrior, careerProfile, activeRoadmaps, latestResume, latestScan, appCount] =
+          await Promise.all([
+            prisma.chatMessage.findMany({
+              where: { conversationId, userId: user.id },
+              orderBy: { createdAt: "asc" },
+              take: 40,
+              select: { role: true, content: true, status: true },
+            }),
+            prisma.careerProfile.findUnique({
+              where: { userId: user.id },
+              select: {
+                targetRole: true,
+                experienceLevel: true,
+                weeklyHoursAvailable: true,
+                technicalSkills: true,
+              },
+            }),
+            prisma.careerRoadmap.findMany({
+              where: { userId: user.id, status: "ACTIVE" },
+              orderBy: { updatedAt: "desc" },
+              take: 2,
+              select: {
+                id: true,
+                targetRole: true,
+                currentVersion: true,
+                tasks: {
+                  where: { status: { not: "COMPLETED" } },
+                  orderBy: { taskOrder: "asc" },
+                  take: 3,
+                  select: { title: true, status: true },
+                },
+              },
+            }),
+            prisma.resume.findMany({
+              where: { userId: user.id },
+              orderBy: { createdAt: "desc" },
+              take: 3,
+              select: { title: true },
+            }),
+            prisma.repositoryScan.findFirst({
+              where: { userId: user.id, status: "COMPLETED" },
+              orderBy: { scannedAt: "desc" },
+              select: { owner: true, repo: true, overallScore: true },
+            }),
+            prisma.jobApplication.count({ where: { userId: user.id } }),
+          ]);
+
+        // If regenerating with reused user message, exclude that trailing user turn from history
+        priorMessages =
+          reuseExistingUserMessage && loadedPrior.length > 0
+            ? loadedPrior.slice(0, loadedPrior.length - 1)
+            : loadedPrior;
+
+        if (!reuseExistingUserMessage) {
+          const userMsgRecord = await prisma.chatMessage.create({
+            data: {
+              conversationId,
+              userId: user.id,
+              role: "user",
+              content: parsed.data.message,
+              status: "COMPLETED",
+            },
+          });
+          userMsgId = userMsgRecord.id;
+        }
+
+        const assistantMsgRecord = await prisma.chatMessage.create({
+          data: {
+            conversationId,
+            userId: user.id,
+            role: "assistant",
+            content: "",
+            status: "STREAMING",
+            model: providerResolution.selected.model,
+          },
+        });
+        assistantMsgId = assistantMsgRecord.id;
+
+        const skillNames = Array.isArray(careerProfile?.technicalSkills)
+          ? (careerProfile.technicalSkills as Array<{ name?: string }>)
+              .map((s) => s?.name)
+              .filter(Boolean)
+              .slice(0, 12)
+          : [];
+
+        authorizedContextLines = [
+          `Active route: ${pageGuide.route} (${pageGuide.sectionName})`,
+          `Target role: ${careerProfile?.targetRole || user.targetRole || "Not specified yet"}`,
+          careerProfile
+            ? `Profile availability: ${careerProfile.experienceLevel}, ${careerProfile.weeklyHoursAvailable} hrs/wk`
+            : null,
+          skillNames.length > 0 ? `Profile skills: ${skillNames.join(", ")}` : null,
+          activeRoadmaps.length > 0
+            ? `Active roadmaps: ${activeRoadmaps
+                .map((r) => {
+                  const nextTasks = r.tasks.map((t) => t.title).join("; ");
+                  return `${r.targetRole} (v${r.currentVersion})${nextTasks ? ` [Next: ${nextTasks}]` : ""}`;
+                })
+                .join(", ")}`
+            : "No active career roadmap yet",
+          `Saved resumes (${latestResume.length}): ${
+            latestResume.map((r) => r.title).join(", ") || "None yet"
+          }`,
+          latestScan
+            ? `Latest GitHub scan: ${latestScan.owner}/${latestScan.repo} (${latestScan.overallScore}/100)`
+            : null,
+          appCount > 0 ? `Tracked job applications: ${appCount}` : null,
+        ]
+          .filter(Boolean)
+          .join("\n");
+      } catch (dbErr) {
+        logError("floating_assistant_db_unavailable", dbErr, { requestId, userId: user.id });
+        const dbNorm = normalizeFloatingChatError({ code: "DATABASE_UNAVAILABLE" });
         return NextResponse.json(
-          { error: "Conversation not found.", code: "NOT_FOUND", requestId },
-          { status: 404, headers: { "x-request-id": requestId } }
+          {
+            error: dbNorm.error,
+            code: dbNorm.code,
+            retryable: true,
+            temporaryModeAvailable: true,
+            requestId,
+          },
+          { status: dbNorm.status, headers: { "x-request-id": requestId } }
         );
       }
     } else {
-      const created = await prisma.chatConversation.create({
-        data: {
-          userId: user.id,
-          title: generateTitleFromMessage(parsed.data.message),
-        },
-      });
-      conversationId = created.id;
+      authorizedContextLines = [
+        `Active route: ${pageGuide.route} (${pageGuide.sectionName})`,
+        "Session mode: Temporary unpersisted session (database unavailable or user requested temporary mode)",
+      ].join("\n");
     }
-
-    if (parsed.data.regenerateFromMessageId) {
-      const target = await prisma.chatMessage.findFirst({
-        where: {
-          id: parsed.data.regenerateFromMessageId,
-          conversationId,
-          userId: user.id,
-        },
-      });
-      if (target) {
-        await prisma.chatMessage.deleteMany({
-          where: {
-            conversationId,
-            userId: user.id,
-            createdAt: { gte: target.createdAt },
-          },
-        });
-      }
-    }
-
-    const [priorMessages, careerProfile, activeRoadmaps, resumeCount] = await Promise.all([
-      prisma.chatMessage.findMany({
-        where: { conversationId, userId: user.id },
-        orderBy: { createdAt: "asc" },
-        take: 40,
-        select: { role: true, content: true, status: true },
-      }),
-      prisma.careerProfile.findUnique({
-        where: { userId: user.id },
-        select: { targetRole: true, experienceLevel: true, weeklyHoursAvailable: true },
-      }),
-      prisma.careerRoadmap.findMany({
-        where: { userId: user.id, status: "ACTIVE" },
-        orderBy: { updatedAt: "desc" },
-        take: 2,
-        select: { id: true, targetRole: true, currentVersion: true },
-      }),
-      prisma.resume.count({ where: { userId: user.id } }),
-    ]);
-
-    const userMsgRecord = await prisma.chatMessage.create({
-      data: {
-        conversationId,
-        userId: user.id,
-        role: "user",
-        content: parsed.data.message,
-        status: "COMPLETED",
-      },
-    });
-
-    const assistantMsgRecord = await prisma.chatMessage.create({
-      data: {
-        conversationId,
-        userId: user.id,
-        role: "assistant",
-        content: "",
-        status: "STREAMING",
-        model: providerResolution.selected.model,
-      },
-    });
 
     const { history } = buildBoundedConversationHistory(priorMessages);
-    const pageGuide = getSafePageGuide(parsed.data.currentPath);
-    const authorizedContextLines = [
-      `Active route: ${pageGuide.route} (${pageGuide.sectionName})`,
-      `Target role: ${careerProfile?.targetRole || user.targetRole || "Not specified yet"}`,
-      careerProfile
-        ? `Profile availability: ${careerProfile.experienceLevel}, ${careerProfile.weeklyHoursAvailable} hrs/wk`
-        : null,
-      activeRoadmaps.length > 0
-        ? `Active roadmaps: ${activeRoadmaps.map((r) => `${r.targetRole} (v${r.currentVersion})`).join(", ")}`
-        : "No active career roadmap yet",
-      `Saved resumes count: ${resumeCount}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-
     const promptText = buildTurnPrompt({
       userMessage: parsed.data.message,
       toolContext: authorizedContextLines,
+    });
+
+    logInfo("floating_assistant_stream_start", {
+      requestId,
+      userId: user.id,
+      provider: providerResolution.selected.provider,
+      model: providerResolution.selected.model,
+      persisted,
     });
 
     const controller = new AbortController();
@@ -286,10 +422,12 @@ export async function POST(req: Request) {
             ssePacket("meta", {
               requestId,
               conversationId,
-              userMessageId: userMsgRecord.id,
-              assistantMessageId: assistantMsgRecord.id,
+              userMessageId: userMsgId,
+              assistantMessageId: assistantMsgId,
               provider: finalProvider,
               model: finalModel,
+              persisted,
+              temporaryMode: !persisted,
               pageGuide,
             })
           );
@@ -300,6 +438,7 @@ export async function POST(req: Request) {
             history,
             userPrompt: promptText,
             signal: controller.signal,
+            timeoutMs: 45000,
           })) {
             if (event.type === "delta") {
               fullText += event.text;
@@ -311,31 +450,42 @@ export async function POST(req: Request) {
               finalModel = event.model;
               finalProvider = event.provider as "gemini" | "openai";
 
-              await prisma.$transaction(async (tx) => {
-                await tx.chatMessage.update({
-                  where: { id: assistantMsgRecord.id },
-                  data: {
-                    content: fullText,
-                    status: "COMPLETED",
-                    model: finalModel,
-                    tokenUsage: event.usage ? (event.usage as object) : undefined,
-                  },
-                });
-                await tx.chatConversation.update({
-                  where: { id: conversationId! },
-                  data: { lastMessageAt: new Date() },
-                });
-                await tx.usageRecord.create({
-                  data: {
+              let savedToDb = false;
+              if (persisted && conversationId) {
+                try {
+                  await prisma.$transaction(async (tx) => {
+                    await tx.chatMessage.update({
+                      where: { id: assistantMsgId },
+                      data: {
+                        content: fullText,
+                        status: "COMPLETED",
+                        model: finalModel,
+                        tokenUsage: event.usage ? (event.usage as object) : undefined,
+                      },
+                    });
+                    await tx.chatConversation.update({
+                      where: { id: conversationId! },
+                      data: { lastMessageAt: new Date() },
+                    });
+                    await tx.usageRecord.create({
+                      data: {
+                        userId: user.id,
+                        feature: "FLOATING_ASSISTANT",
+                        provider: finalProvider,
+                        model: finalModel,
+                        tokensOrUnits: event.usage?.totalTokenCount ?? 1,
+                        status: "SUCCESS",
+                      },
+                    });
+                  });
+                  savedToDb = true;
+                } catch (saveErr) {
+                  logError("floating_assistant_save_failed", saveErr, {
+                    requestId,
                     userId: user.id,
-                    feature: "FLOATING_ASSISTANT",
-                    provider: finalProvider,
-                    model: finalModel,
-                    tokensOrUnits: event.usage?.totalTokenCount ?? 1,
-                    status: "SUCCESS",
-                  },
-                });
-              });
+                  });
+                }
+              }
 
               const followUps = buildContextualFollowUpSuggestions({
                 lastUserMessage: parsed.data.message,
@@ -348,9 +498,10 @@ export async function POST(req: Request) {
                 ssePacket("done", {
                   requestId,
                   conversationId,
-                  assistantMessageId: assistantMsgRecord.id,
+                  assistantMessageId: assistantMsgId,
                   model: finalModel,
                   provider: finalProvider,
+                  persisted: savedToDb,
                   usage: event.usage ?? null,
                 })
               );
@@ -370,31 +521,43 @@ export async function POST(req: Request) {
           const normalized = normalizeFloatingChatError(provErr);
           const isAborted = normalized.code === "ABORTED";
 
-          await prisma.chatMessage
-            .update({
-              where: { id: assistantMsgRecord.id },
-              data: {
-                content: fullText,
-                status: isAborted && fullText.length > 0 ? "INTERRUPTED" : "FAILED",
-                errorMessage: normalized.error,
-                model: finalModel,
-              },
-            })
-            .catch(() => null);
+          if (persisted) {
+            await prisma.chatMessage
+              .update({
+                where: { id: assistantMsgId },
+                data: {
+                  content: fullText,
+                  status: isAborted && fullText.length > 0 ? "INTERRUPTED" : "FAILED",
+                  errorMessage: normalized.error,
+                  model: finalModel,
+                },
+              })
+              .catch(() => null);
+          }
 
-          logError(`Floating assistant stream failure [${requestId}]`, provErr);
+          logError(`Floating assistant stream failure [${requestId}]`, provErr, {
+            code: normalized.code,
+          });
 
-          streamController.enqueue(
-            ssePacket("error", {
-              requestId,
-              code: normalized.code,
-              error: normalized.error,
-              retryable: normalized.retryable,
-              partialText: fullText,
-            })
-          );
+          try {
+            streamController.enqueue(
+              ssePacket("error", {
+                requestId,
+                code: normalized.code,
+                error: normalized.error,
+                retryable: normalized.retryable,
+                partialText: fullText,
+              })
+            );
+          } catch {
+            // Stream closed
+          }
         } finally {
-          streamController.close();
+          try {
+            streamController.close();
+          } catch {
+            // Stream closed
+          }
         }
       },
     });
@@ -423,24 +586,43 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const user = await getAuthenticatedUser(req);
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const requestId = crypto.randomUUID().slice(0, 12);
+  try {
+    const user = await getAuthenticatedUser(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized", requestId }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const conversationId = searchParams.get("conversationId");
+    if (!conversationId) {
+      return NextResponse.json(
+        { error: "conversationId is required.", requestId },
+        { status: 400 }
+      );
+    }
+
+    const deleted = await prisma.chatConversation.deleteMany({
+      where: { id: conversationId, userId: user.id },
+    });
+
+    if (deleted.count === 0) {
+      return NextResponse.json(
+        { error: "Conversation not found.", requestId },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ success: true, requestId });
+  } catch (err) {
+    logError(`Floating assistant DELETE error [${requestId}]`, err);
+    return NextResponse.json(
+      {
+        error: "Your conversation could not be deleted because the database is unavailable.",
+        code: "DATABASE_UNAVAILABLE",
+        requestId,
+      },
+      { status: 503 }
+    );
   }
-
-  const { searchParams } = new URL(req.url);
-  const conversationId = searchParams.get("conversationId");
-  if (!conversationId) {
-    return NextResponse.json({ error: "conversationId is required." }, { status: 400 });
-  }
-
-  const deleted = await prisma.chatConversation.deleteMany({
-    where: { id: conversationId, userId: user.id },
-  });
-
-  if (deleted.count === 0) {
-    return NextResponse.json({ error: "Conversation not found." }, { status: 404 });
-  }
-
-  return NextResponse.json({ success: true });
 }

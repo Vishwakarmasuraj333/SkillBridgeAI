@@ -1,11 +1,43 @@
+export type TemplateLayoutType =
+  | "classic"
+  | "modern"
+  | "ats"
+  | "executive"
+  | "sidebar"
+  | "developer"
+  | "corporate"
+  | "elegant"
+  | "tech"
+  | "compact"
+  | "dark-banner"
+  | "warm-editorial"
+  | "left-label"
+  | "ux-grid"
+  | "split-sidebar";
+
+export type TemplateColorPalette =
+  | "indigo"
+  | "dark"
+  | "emerald"
+  | "violet"
+  | "slate"
+  | "amber"
+  | "crimson"
+  | "teal"
+  | "navy"
+  | "minimal"
+  | "purple"
+  | "orange"
+  | "green";
+
 export interface TemplateConfig {
   id: string;
   name: string;
   category: string;
   description: string;
   tags: string[];
-  layoutType: "classic" | "modern" | "ats" | "executive" | "sidebar" | "developer" | "corporate" | "elegant" | "tech" | "compact";
-  colorPalette: "indigo" | "dark" | "emerald" | "violet" | "slate" | "amber" | "crimson" | "teal" | "navy" | "minimal" | "purple" | "orange" | "green";
+  layoutType: TemplateLayoutType;
+  colorPalette: TemplateColorPalette;
   fontStyle: "sans" | "serif" | "mono";
   isFree: boolean;
 }
@@ -20,6 +52,95 @@ export const templatesListRegistry: TemplateConfig[] = [
     tags: ["ATS Friendly", "Minimal", "Classic"],
     layoutType: "ats",
     colorPalette: "minimal",
+    fontStyle: "sans",
+    isFree: true
+  },
+  // --- Signature Editorial Templates ---
+  {
+    id: "executive-dark-banner",
+    name: "Executive Dark Banner",
+    category: "Executive",
+    description: "Bold dark charcoal header banner paired with clean white two-column skills and structured credentials.",
+    tags: ["Executive", "Dark Banner", "Modern", "ATS Friendly"],
+    layoutType: "dark-banner",
+    colorPalette: "dark",
+    fontStyle: "sans",
+    isFree: true
+  },
+  {
+    id: "warm-editorial-studio",
+    name: "Warm Editorial Studio",
+    category: "Creative",
+    description: "Warm sand-stone editorial canvas with monogram badge, dual-column project highlights, and core expertise grid.",
+    tags: ["Creative", "Editorial", "Designer"],
+    layoutType: "warm-editorial",
+    colorPalette: "slate",
+    fontStyle: "sans",
+    isFree: true
+  },
+  {
+    id: "violet-modern-minimal",
+    name: "Violet Modern Minimal",
+    category: "Modern",
+    description: "Airy single-column layout with crisp violet title typography, clean dividers, and structured impact bullets.",
+    tags: ["Modern", "Minimal", "Marketing"],
+    layoutType: "modern",
+    colorPalette: "violet",
+    fontStyle: "sans",
+    isFree: true
+  },
+  {
+    id: "left-rail-editorial",
+    name: "Left-Rail Editorial",
+    category: "Modern",
+    description: "Editorial two-column rail placing section headings on the left and chronological career narrative on the right.",
+    tags: ["Modern", "Minimal", "Editorial"],
+    layoutType: "left-label",
+    colorPalette: "navy",
+    fontStyle: "sans",
+    isFree: true
+  },
+  {
+    id: "ux-expertise-grid",
+    name: "Expertise Grid Designer",
+    category: "UI/UX Designer",
+    description: "Structured product & UX layout featuring a 3-column expertise matrix, key achievements, and clean experience blocks.",
+    tags: ["Designer", "Product", "Modern"],
+    layoutType: "ux-grid",
+    colorPalette: "slate",
+    fontStyle: "sans",
+    isFree: true
+  },
+  {
+    id: "split-light-sidebar",
+    name: "Split Light Sidebar",
+    category: "Sidebar",
+    description: "Balanced two-column light sidebar placing education, key skills, and languages beside your work history.",
+    tags: ["Sidebar", "Corporate", "Minimal"],
+    layoutType: "split-sidebar",
+    colorPalette: "navy",
+    fontStyle: "sans",
+    isFree: true
+  },
+  {
+    id: "operations-executive-two-col",
+    name: "Operations Executive",
+    category: "Executive",
+    description: "High-impact executive header with right-aligned contact metadata, full-width rules, and 2-column competencies.",
+    tags: ["Executive", "Corporate", "ATS Friendly"],
+    layoutType: "corporate",
+    colorPalette: "minimal",
+    fontStyle: "sans",
+    isFree: true
+  },
+  {
+    id: "clinical-navy-structured",
+    name: "Clinical & Technical Navy",
+    category: "Corporate",
+    description: "Crisp navy accent headers with clear certifications, credentials, and multi-column skills alignment.",
+    tags: ["Corporate", "ATS Friendly", "Classic"],
+    layoutType: "ux-grid",
+    colorPalette: "navy",
     fontStyle: "sans",
     isFree: true
   },
@@ -620,3 +741,19 @@ export const templatesListRegistry: TemplateConfig[] = [
     isFree: true
   }
 ];
+
+const LEGACY_TEMPLATE_ALIASES: Record<string, string> = {
+  "classic-clean": "ats-classic",
+  "minimal-ats": "ats-minimal",
+};
+
+export function resolveTemplateConfig(templateId?: string | null): TemplateConfig {
+  const raw = (templateId || "ats-classic").trim();
+  const normalizedId = LEGACY_TEMPLATE_ALIASES[raw.toLowerCase()] || raw;
+  return (
+    templatesListRegistry.find(
+      (t) => t.id.toLowerCase() === normalizedId.toLowerCase()
+    ) || templatesListRegistry[0]
+  );
+}
+

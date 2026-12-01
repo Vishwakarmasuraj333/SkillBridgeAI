@@ -4,7 +4,8 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { templatesList } from "@/components/resume-templates/templates";
+import { resolveTemplateConfig } from "@/lib/resume-templates/template-registry";
+import { normalizeResumeData } from "@/lib/resume-normalizer";
 
 export async function GET(
   req: Request,
@@ -81,14 +82,14 @@ export async function PATCH(
     const dataToUpdate: Prisma.ResumeBuilderDocumentUpdateInput = {};
     if (body.title !== undefined) dataToUpdate.title = body.title;
     if (body.templateId !== undefined) {
-      dataToUpdate.templateId = body.templateId;
-      const tInfo = templatesList.find(t => t.id === body.templateId);
-      if (tInfo) {
-        dataToUpdate.templateType = tInfo.type;
-      }
+      const tInfo = resolveTemplateConfig(body.templateId);
+      dataToUpdate.templateId = tInfo.id;
+      dataToUpdate.templateType = tInfo.isFree ? "FREE" : "PREMIUM";
     }
     if (body.templateType !== undefined) dataToUpdate.templateType = body.templateType;
-    if (body.structuredData !== undefined) dataToUpdate.structuredData = body.structuredData;
+    if (body.structuredData !== undefined) {
+      dataToUpdate.structuredData = normalizeResumeData(body.structuredData) as unknown as Prisma.InputJsonValue;
+    }
     if (body.sectionOrder !== undefined) dataToUpdate.sectionOrder = body.sectionOrder;
     if (body.htmlSnapshot !== undefined) dataToUpdate.htmlSnapshot = body.htmlSnapshot;
 

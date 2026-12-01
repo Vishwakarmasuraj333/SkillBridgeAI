@@ -1,5 +1,13 @@
 export function getMlServiceBaseUrl(): string {
-  return (process.env.ML_SERVICE_URL || "http://127.0.0.1:8001").replace(/\/$/, "");
+  const raw = process.env.ML_SERVICE_URL?.trim() || "http://127.0.0.1:8001";
+  return raw.replace(/\/$/, "");
+}
+
+export function buildMlServiceUrl(path: string): string {
+  const base = getMlServiceBaseUrl();
+  const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+  const normalizedPath = path.replace(/^\/+/, "");
+  return new URL(normalizedPath, normalizedBase).toString();
 }
 
 export async function fetchMlService<T>(
@@ -7,8 +15,9 @@ export async function fetchMlService<T>(
   options?: RequestInit
 ): Promise<{ ok: true; data: T } | { ok: false; error: string; status: number }> {
   const baseUrl = getMlServiceBaseUrl();
+  const targetUrl = buildMlServiceUrl(path);
   try {
-    const res = await fetch(`${baseUrl}${path}`, {
+    const res = await fetch(targetUrl, {
       ...options,
       headers: {
         "Content-Type": "application/json",

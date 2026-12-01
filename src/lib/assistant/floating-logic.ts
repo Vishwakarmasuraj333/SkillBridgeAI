@@ -87,6 +87,14 @@ export function resolveSelectedProviderModel(
   return { ok: true, selected: match };
 }
 
+export function canAccessConversation(
+  conversationUserId: string | null | undefined,
+  requestingUserId: string | null | undefined
+): boolean {
+  if (!conversationUserId || !requestingUserId) return false;
+  return conversationUserId === requestingUserId;
+}
+
 export function getSafePageGuide(pathname: string | undefined | null): PageGuideContext {
   const cleanPath = (pathname || "/").split("?")[0].trim() || "/";
 
@@ -107,6 +115,71 @@ export function getSafePageGuide(pathname: string | undefined | null): PageGuide
     };
   }
 
+  if (cleanPath.startsWith("/dashboard/career-profile") || cleanPath.startsWith("/dashboard/skill-assessment")) {
+    return {
+      route: cleanPath,
+      sectionName: "Career Profile & Skill Assessments",
+      quickPrompts: [
+        "How do verified skill assessments improve my skill-gap accuracy?",
+        "What weekly study hours should I set for a realistic roadmap?",
+        "Which role template fits full-stack vs backend engineering?",
+      ],
+      authorizedLinks: [
+        { label: "Career Profile", href: "/dashboard/career-profile" },
+        { label: "Skill Assessment", href: "/dashboard/skill-assessment" },
+        { label: "Career Roadmaps", href: "/dashboard/career-roadmap" },
+      ],
+    };
+  }
+
+  if (cleanPath.startsWith("/dashboard/interview-coach")) {
+    return {
+      route: cleanPath,
+      sectionName: "Interactive Interview Coach",
+      quickPrompts: [
+        "Ask me a follow-up system design question for my target role",
+        "How do I structure behavioral answers using the STAR method?",
+        "Review common SQL and API security interview pitfalls",
+      ],
+      authorizedLinks: [
+        { label: "Interview Coach", href: "/dashboard/interview-coach" },
+        { label: "Resume Analyzer", href: "/dashboard/resume-analyzer" },
+      ],
+    };
+  }
+
+  if (cleanPath.startsWith("/dashboard/github-analyzer")) {
+    return {
+      route: cleanPath,
+      sectionName: "GitHub Portfolio Intelligence",
+      quickPrompts: [
+        "How does SkillBridge score repository engineering maturity?",
+        "How should I remediate a detected secret or missing CI workflow?",
+        "Which portfolio improvements raise my repository score fastest?",
+      ],
+      authorizedLinks: [
+        { label: "GitHub Analyzer", href: "/dashboard/github-analyzer" },
+        { label: "Career Profile", href: "/dashboard/career-profile" },
+      ],
+    };
+  }
+
+  if (cleanPath.startsWith("/dashboard/ml-insights")) {
+    return {
+      route: cleanPath,
+      sectionName: "ML Career Insights & Risk Engine",
+      quickPrompts: [
+        "Explain Precision, Recall, F1, and PR-AUC in job fraud detection",
+        "How does TF-IDF cosine similarity compare resumes and job postings?",
+        "How does SkillBridge prevent train/test data leakage?",
+      ],
+      authorizedLinks: [
+        { label: "ML Research Hub", href: "/dashboard/ml-insights" },
+        { label: "Job Matcher", href: "/dashboard/job-matcher" },
+      ],
+    };
+  }
+
   if (cleanPath.startsWith("/dashboard/documents")) {
     return {
       route: cleanPath,
@@ -123,16 +196,21 @@ export function getSafePageGuide(pathname: string | undefined | null): PageGuide
     };
   }
 
-  if (cleanPath.startsWith("/dashboard/job-matcher") || cleanPath.startsWith("/dashboard/resume")) {
+  if (
+    cleanPath.startsWith("/dashboard/job-matcher") ||
+    cleanPath.startsWith("/dashboard/resume") ||
+    cleanPath.startsWith("/dashboard/cover-letter")
+  ) {
     return {
       route: cleanPath,
-      sectionName: "Resume Intelligence & Job Matching",
+      sectionName: "Resume Intelligence, Builder & Job Matching",
       quickPrompts: [
         "How can I strengthen my resume bullets with measurable outcomes?",
         "Explain the difference between skill overlap and verified proficiency",
-        "How do I save matched jobs into my pipeline CRM?",
+        "Which resume template should I pick for ATS vs creative roles?",
       ],
       authorizedLinks: [
+        { label: "Resume Builder", href: "/dashboard/resume-builder" },
         { label: "Resume Analyzer", href: "/dashboard/resume-analyzer" },
         { label: "Job Matcher & CRM", href: "/dashboard/job-matcher" },
       ],
@@ -145,12 +223,12 @@ export function getSafePageGuide(pathname: string | undefined | null): PageGuide
       sectionName: "SkillBridge Workspace",
       quickPrompts: [
         "What should I work on next to improve my Career Readiness?",
-        "Walk me through the Document Assistant & Smart Forms",
+        "Walk me through the Resume Builder & PDF templates",
         "Help me start a personalized career roadmap",
       ],
       authorizedLinks: [
         { label: "Workspace Overview", href: "/dashboard" },
-        { label: "Career Profile", href: "/dashboard/career-profile" },
+        { label: "Resume Builder", href: "/dashboard/resume-builder" },
         { label: "Career Roadmaps", href: "/dashboard/career-roadmap" },
       ],
     };
@@ -262,6 +340,34 @@ export function normalizeFloatingChatError(err: {
         code: "MODEL_UNAVAILABLE",
         error: "The selected model is currently unavailable on this server.",
         retryable: true,
+      };
+    case "DATABASE_UNAVAILABLE":
+      return {
+        status: 503,
+        code: "DATABASE_UNAVAILABLE",
+        error: "Your conversation could not be saved because the database is temporarily unavailable.",
+        retryable: true,
+      };
+    case "UNAUTHORIZED":
+      return {
+        status: 401,
+        code: "UNAUTHORIZED",
+        error: "Please sign in to chat with SkillBridge AI.",
+        retryable: false,
+      };
+    case "FORBIDDEN":
+      return {
+        status: 403,
+        code: "FORBIDDEN",
+        error: "You do not have permission to access this conversation.",
+        retryable: false,
+      };
+    case "VALIDATION_ERROR":
+      return {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        error: err.message || "Invalid chat request.",
+        retryable: false,
       };
     default:
       return {

@@ -1,5 +1,6 @@
 import { generateResumePdfBuffer } from "./generate-resume-pdf";
 import { normalizeResumeData } from "../resume-normalizer";
+import { resolveTemplateConfig } from "../resume-templates/template-registry";
 
 export async function generateClientResumePdf({
   data,
@@ -8,9 +9,8 @@ export async function generateClientResumePdf({
   data: unknown;
   templateId?: string;
 }): Promise<Uint8Array> {
-  console.log("[CLIENT_PDF_FALLBACK_GENERATION] Starting client-side pdf-lib generation...", { templateId });
   return generateResumePdfBuffer({
     data: normalizeResumeData(data),
-    templateId: templateId || "classic-clean",
+    templateId: resolveTemplateConfig(templateId).id,
   });
 }

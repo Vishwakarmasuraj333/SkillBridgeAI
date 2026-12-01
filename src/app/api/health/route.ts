@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getIntegrationStatus } from "@/lib/env";
+import { buildMlServiceUrl } from "@/lib/ml-client";
 
 export async function GET() {
   const status = getIntegrationStatus();
@@ -25,7 +26,7 @@ export async function GET() {
   let mlLatencyMs: number | null = null;
   try {
     const start = Date.now();
-    const res = await fetch(`${status.mlServiceUrl.replace(/\/$/, "")}/health`, {
+    const res = await fetch(buildMlServiceUrl("/health"), {
       signal: AbortSignal.timeout(2500),
       cache: "no-store",
     });

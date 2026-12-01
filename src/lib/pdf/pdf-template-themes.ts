@@ -1,168 +1,176 @@
-export interface PdfTheme {
-  primaryColor: { r: number; g: number; b: number };
-  secondaryColor: { r: number; g: number; b: number };
-  textColor: { r: number; g: number; b: number };
-  mutedColor: { r: number; g: number; b: number };
-  backgroundColor: { r: number; g: number; b: number };
-  headingColor: { r: number; g: number; b: number };
-  accentColor: { r: number; g: number; b: number };
-  layoutType: "classic" | "modern" | "sidebar" | "dark" | "compact" | "executive" | "ats";
+import {
+  resolveTemplateConfig,
+  type TemplateColorPalette,
+  type TemplateLayoutType,
+} from "../resume-templates/template-registry";
+
+export interface PdfRgb {
+  r: number;
+  g: number;
+  b: number;
 }
 
-const HEX_THEMES: Record<string, { primary: string; secondary: string; text: string; muted: string; bg: string; heading: string; accent: string; layout: PdfTheme["layoutType"] }> = {
-  "classic-clean": {
-    primary: "#111827",
-    secondary: "#4b5563",
-    text: "#1f2937",
-    muted: "#6b7280",
-    bg: "#ffffff",
-    heading: "#111827",
-    accent: "#f3f4f6",
-    layout: "classic",
-  },
-  "elegant-serif": {
-    primary: "#0f172a",
-    secondary: "#334155",
-    text: "#1e293b",
-    muted: "#64748b",
-    bg: "#ffffff",
-    heading: "#0f172a",
-    accent: "#f8fafc",
-    layout: "classic",
-  },
-  "modern-blue": {
-    primary: "#1e3a8a",
+export interface PdfTheme {
+  templateId: string;
+  templateName: string;
+  primaryColor: PdfRgb;
+  secondaryColor: PdfRgb;
+  textColor: PdfRgb;
+  mutedColor: PdfRgb;
+  backgroundColor: PdfRgb;
+  headingColor: PdfRgb;
+  accentColor: PdfRgb;
+  borderColor: PdfRgb;
+  layoutType: TemplateLayoutType;
+  fontStyle: "sans" | "serif" | "mono";
+}
+
+const PALETTE_HEX: Record<
+  TemplateColorPalette,
+  {
+    primary: string;
+    secondary: string;
+    text: string;
+    muted: string;
+    bg: string;
+    heading: string;
+    accent: string;
+    border: string;
+  }
+> = {
+  indigo: {
+    primary: "#2563eb",
     secondary: "#3b82f6",
-    text: "#1f2937",
-    muted: "#4b5563",
+    text: "#1e293b",
+    muted: "#475569",
     bg: "#ffffff",
     heading: "#1e3a8a",
     accent: "#eff6ff",
-    layout: "modern",
+    border: "#bfdbfe",
   },
-  "frontend-blue": {
-    primary: "#0284c7",
-    secondary: "#0ea5e9",
-    text: "#1f2937",
-    muted: "#4b5563",
+  dark: {
+    primary: "#14181f",
+    secondary: "#3b82f6",
+    text: "#1e293b",
+    muted: "#475569",
     bg: "#ffffff",
-    heading: "#0284c7",
-    accent: "#f0f9ff",
-    layout: "modern",
+    heading: "#0f172a",
+    accent: "#f1f5f9",
+    border: "#cbd5e1",
   },
-  "minimal-ats": {
-    primary: "#000000",
-    secondary: "#333333",
-    text: "#222222",
-    muted: "#555555",
+  emerald: {
+    primary: "#059669",
+    secondary: "#10b981",
+    text: "#1e293b",
+    muted: "#475569",
     bg: "#ffffff",
-    heading: "#000000",
-    accent: "#fafafa",
-    layout: "ats",
+    heading: "#065f46",
+    accent: "#ecfdf5",
+    border: "#a7f3d0",
   },
-  "compact-one-page": {
-    primary: "#111827",
-    secondary: "#374151",
-    text: "#1f2937",
-    muted: "#555555",
+  violet: {
+    primary: "#6d28d9",
+    secondary: "#8b5cf6",
+    text: "#1e293b",
+    muted: "#475569",
     bg: "#ffffff",
-    heading: "#111827",
-    accent: "#f9fafb",
-    layout: "compact",
+    heading: "#5b21b6",
+    accent: "#f5f3ff",
+    border: "#ddd6fe",
   },
-  "executive-pro": {
+  slate: {
+    primary: "#334155",
+    secondary: "#64748b",
+    text: "#1e293b",
+    muted: "#475569",
+    bg: "#ffffff",
+    heading: "#0f172a",
+    accent: "#f8fafc",
+    border: "#cbd5e1",
+  },
+  amber: {
+    primary: "#d97706",
+    secondary: "#f59e0b",
+    text: "#1e293b",
+    muted: "#475569",
+    bg: "#ffffff",
+    heading: "#92400e",
+    accent: "#fffbeb",
+    border: "#fde68a",
+  },
+  crimson: {
+    primary: "#b91c1c",
+    secondary: "#ef4444",
+    text: "#1e293b",
+    muted: "#475569",
+    bg: "#ffffff",
+    heading: "#991b1b",
+    accent: "#fef2f2",
+    border: "#fecaca",
+  },
+  teal: {
+    primary: "#0d9488",
+    secondary: "#14b8a6",
+    text: "#1e293b",
+    muted: "#475569",
+    bg: "#ffffff",
+    heading: "#115e59",
+    accent: "#f0fdfa",
+    border: "#99f6e4",
+  },
+  navy: {
     primary: "#1e3a8a",
-    secondary: "#1e40af",
-    text: "#1f2937",
-    muted: "#4b5563",
+    secondary: "#3b82f6",
+    text: "#1e293b",
+    muted: "#475569",
     bg: "#ffffff",
     heading: "#1e3a8a",
-    accent: "#f8fafc",
-    layout: "executive",
+    accent: "#eff6ff",
+    border: "#bfdbfe",
   },
-  "corporate-elite": {
-    primary: "#0f172a",
-    secondary: "#1e293b",
-    text: "#334155",
-    muted: "#64748b",
+  purple: {
+    primary: "#7e22ce",
+    secondary: "#a855f7",
+    text: "#1e293b",
+    muted: "#475569",
     bg: "#ffffff",
-    heading: "#0f172a",
-    accent: "#f8fafc",
-    layout: "executive",
-  },
-  "creative-sidebar": {
-    primary: "#0f172a",
-    secondary: "#0284c7",
-    text: "#334155",
-    muted: "#64748b",
-    bg: "#ffffff",
-    heading: "#0f172a",
-    accent: "#f0f9ff",
-    layout: "sidebar",
-  },
-  "react-developer-sidebar": {
-    primary: "#0f172a",
-    secondary: "#0891b2",
-    text: "#334155",
-    muted: "#64748b",
-    bg: "#ffffff",
-    heading: "#0f172a",
-    accent: "#ecfeff",
-    layout: "sidebar",
-  },
-  "developer-dark": {
-    primary: "#38bdf8",
-    secondary: "#475569",
-    text: "#cbd5e1",
-    muted: "#94a3b8",
-    bg: "#090d16",
-    heading: "#38bdf8",
-    accent: "#1e293b",
-    layout: "dark",
-  },
-  "tech-gradient": {
-    primary: "#a855f7",
-    secondary: "#c084fc",
-    text: "#cbd5e1",
-    muted: "#94a3b8",
-    bg: "#0f0f15",
-    heading: "#a855f7",
-    accent: "#1e1b4b",
-    layout: "dark",
-  },
-  "software-engineer-pro": {
-    primary: "#0f172a",
-    secondary: "#3b82f6",
-    text: "#1f2937",
-    muted: "#4b5563",
-    bg: "#ffffff",
-    heading: "#0f172a",
-    accent: "#f8fafc",
-    layout: "classic",
-  },
-  "full-stack-modern": {
-    primary: "#1e293b",
-    secondary: "#64748b",
-    text: "#1f2937",
-    muted: "#4b5563",
-    bg: "#ffffff",
-    heading: "#1e293b",
-    accent: "#f1f5f9",
-    layout: "modern",
-  },
-  "ai-engineer-pro": {
-    primary: "#7c3aed",
-    secondary: "#8b5cf6",
-    text: "#1f2937",
-    muted: "#4b5563",
-    bg: "#ffffff",
-    heading: "#7c3aed",
+    heading: "#6b21a8",
     accent: "#faf5ff",
-    layout: "modern",
+    border: "#e9d5ff",
+  },
+  orange: {
+    primary: "#c2410c",
+    secondary: "#f97316",
+    text: "#1e293b",
+    muted: "#475569",
+    bg: "#ffffff",
+    heading: "#9a3412",
+    accent: "#fff7ed",
+    border: "#fed7aa",
+  },
+  green: {
+    primary: "#15803d",
+    secondary: "#22c55e",
+    text: "#1e293b",
+    muted: "#475569",
+    bg: "#ffffff",
+    heading: "#166534",
+    accent: "#f0fdf4",
+    border: "#bbf7d0",
+  },
+  minimal: {
+    primary: "#111827",
+    secondary: "#374151",
+    text: "#171717",
+    muted: "#52525b",
+    bg: "#ffffff",
+    heading: "#111827",
+    accent: "#f4f4f5",
+    border: "#d4d4d8",
   },
 };
 
-function hexToRgb(hex: string): { r: number; g: number; b: number } {
+function hexToRgb(hex: string): PdfRgb {
   const cleanHex = hex.replace("#", "");
   const r = parseInt(cleanHex.substring(0, 2), 16) / 255;
   const g = parseInt(cleanHex.substring(2, 4), 16) / 255;
@@ -171,21 +179,22 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
 }
 
 export function getPdfTheme(templateId?: string): PdfTheme {
-  const safeId = templateId || "classic-clean";
-  const matchKey = Object.keys(HEX_THEMES).find(
-    (key) => key.toLowerCase() === safeId.toLowerCase()
-  );
-  
-  const rawTheme = HEX_THEMES[matchKey || "classic-clean"];
-  
+  const config = resolveTemplateConfig(templateId);
+  const rawTheme = PALETTE_HEX[config.colorPalette] || PALETTE_HEX.indigo;
+  const bgHex = config.layoutType === "warm-editorial" ? "#eceae2" : rawTheme.bg;
+
   return {
+    templateId: config.id,
+    templateName: config.name,
     primaryColor: hexToRgb(rawTheme.primary),
     secondaryColor: hexToRgb(rawTheme.secondary),
     textColor: hexToRgb(rawTheme.text),
     mutedColor: hexToRgb(rawTheme.muted),
-    backgroundColor: hexToRgb(rawTheme.bg),
+    backgroundColor: hexToRgb(bgHex),
     headingColor: hexToRgb(rawTheme.heading),
     accentColor: hexToRgb(rawTheme.accent),
-    layoutType: rawTheme.layout,
+    borderColor: hexToRgb(rawTheme.border),
+    layoutType: config.layoutType,
+    fontStyle: config.fontStyle,
   };
 }

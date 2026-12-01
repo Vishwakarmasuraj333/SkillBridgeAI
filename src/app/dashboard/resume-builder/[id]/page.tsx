@@ -17,8 +17,12 @@ import {
 import Link from "next/link";
 import UpgradeModal from "@/components/dashboard/UpgradeModal";
 import { templatesList } from "@/components/resume-templates/templates";
-import { templatesListRegistry } from "@/lib/resume-templates/template-registry";
-import { normalizeResumeData, type NormalizedResumeData } from "@/lib/resume-normalizer";
+import { templatesListRegistry, resolveTemplateConfig } from "@/lib/resume-templates/template-registry";
+import {
+  normalizeResumeData,
+  parseAndNormalizeResumeJson,
+  type NormalizedResumeData,
+} from "@/lib/resume-normalizer";
 import { generateClientResumePdf } from "@/lib/pdf/client-resume-pdf";
 
 interface BuilderDocumentRecord {
@@ -35,7 +39,9 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
   // Data States
   const [resumeDocument, setResumeDocument] = useState<BuilderDocumentRecord | null>(null);
   const [structuredData, setStructuredData] = useState<NormalizedResumeData | null>(null);
-  const [templateId, setTemplateId] = useState("classic-clean");
+  const [templateId, setTemplateId] = useState("ats-classic");
+  const [jsonEditorText, setJsonEditorText] = useState("");
+  const [jsonCopied, setJsonCopied] = useState(false);
 
   // Loading/Processing states
   const [loading, setLoading] = useState(true);
@@ -73,8 +79,10 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
         if (!active) return;
         if (docRes.ok && docData.document) {
           setResumeDocument(docData.document);
-          setTemplateId(docData.document.templateId);
-          setStructuredData(normalizeResumeData(docData.document.structuredData));
+          setTemplateId(resolveTemplateConfig(docData.document.templateId).id);
+          const norm = normalizeResumeData(docData.document.structuredData);
+          setStructuredData(norm);
+          setJsonEditorText(JSON.stringify(norm, null, 2));
         } else {
           throw new Error(docData.error || "Failed to load document.");
         }
@@ -295,12 +303,17 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
 
       let downloaded = false;
 
-      // 1. Try server API download first
+      // 1. Try server API download via POST (sends active templateId & live structuredData directly)
       try {
         const res = await fetch(`/api/resume-builder/${id}/download`, {
-          method: "GET",
+          method: "POST",
           credentials: "include",
           cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            templateId,
+            structuredData: normalizeResumeData(structuredData),
+          }),
         });
 
         const contentType = res.headers.get("content-type") || "";
@@ -496,10 +509,16 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
               { id: "projects", label: "Projects" },
               { id: "education", label: "Education" },
               { id: "extras", label: "Additional" },
+              { id: "json", label: "JSON" },
             ].map(tab => (
               <button
                 key={tab.id}
-                onClick={() => setActiveEditorTab(tab.id)}
+                onClick={() => {
+                  if (tab.id === "json" && structuredData) {
+                    setJsonEditorText(JSON.stringify(normalizeResumeData(structuredData), null, 2));
+                  }
+                  setActiveEditorTab(tab.id);
+                }}
                 className={`px-4 py-3 text-xs font-bold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
                   activeEditorTab === tab.id
                     ? "border-primary text-primary bg-primary/5"
@@ -633,6 +652,101 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                                   minimal: "bg-zinc-950"
                                 };
                                 const primaryBg = bgColors[palette] || "bg-indigo-600";
+
+                                if (layout === "dark-banner") {
+                                  return (
+                                    <div className="absolute inset-0 flex flex-col bg-white font-sans select-none">
+                                      <div className="bg-zinc-900 px-2.5 py-2 flex flex-col gap-1">
+                                        <div className="h-1.5 w-20 bg-white rounded-sm" />
+                                        <div className="h-0.5 w-14 bg-zinc-400 rounded-sm" />
+                                      </div>
+                                      <div className="flex-1 p-2 space-y-1.5">
+                                        <div className="h-1 w-1/3 bg-zinc-800 rounded-sm" />
+                                        <div className="h-0.5 w-full bg-zinc-200 rounded-sm" />
+                                        <div className="grid grid-cols-2 gap-1 pt-1">
+                                          <div className="h-0.5 bg-zinc-300 rounded-sm" />
+                                          <div className="h-0.5 bg-zinc-300 rounded-sm" />
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                }
+
+                                if (layout === "warm-editorial") {
+                                  return (
+                                    <div className="absolute inset-0 p-2 flex flex-col justify-between bg-[#eceae2] font-sans select-none">
+                                      <div className="flex justify-between items-start">
+                                        <div className="space-y-1">
+                                          <div className="h-1.5 w-16 bg-zinc-900 rounded-sm" />
+                                          <div className="h-0.5 w-12 bg-zinc-600 rounded-sm" />
+                                        </div>
+                                        <div className="h-5 w-5 rounded bg-zinc-800 text-[6px] text-[#eceae2] flex items-center justify-center font-bold">
+                                          SB
+                                        </div>
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-1.5">
+                                        <div className="h-3 bg-zinc-800/10 rounded-sm" />
+                                        <div className="h-3 bg-zinc-800/10 rounded-sm" />
+                                      </div>
+                                    </div>
+                                  );
+                                }
+
+                                if (layout === "left-label") {
+                                  return (
+                                    <div className="absolute inset-0 p-2 flex flex-col gap-1.5 bg-white font-sans select-none">
+                                      <div className={`h-1.5 w-20 ${primaryBg} rounded-sm`} />
+                                      <div className="grid grid-cols-3 gap-1.5 border-t border-zinc-200 pt-1">
+                                        <div className={`h-1 w-8 ${primaryBg} opacity-75 rounded-sm`} />
+                                        <div className="col-span-2 space-y-1">
+                                          <div className="h-0.5 w-full bg-zinc-300 rounded-sm" />
+                                          <div className="h-0.5 w-4/5 bg-zinc-200 rounded-sm" />
+                                        </div>
+                                      </div>
+                                      <div className="grid grid-cols-3 gap-1.5 border-t border-zinc-200 pt-1">
+                                        <div className={`h-1 w-8 ${primaryBg} opacity-75 rounded-sm`} />
+                                        <div className="col-span-2 h-0.5 w-full bg-zinc-200 rounded-sm" />
+                                      </div>
+                                    </div>
+                                  );
+                                }
+
+                                if (layout === "ux-grid") {
+                                  return (
+                                    <div className="absolute inset-0 p-2 flex flex-col justify-between bg-white font-sans select-none">
+                                      <div className="border-b border-zinc-300 pb-1">
+                                        <div className={`h-1.5 w-20 ${primaryBg} rounded-sm`} />
+                                      </div>
+                                      <div className="grid grid-cols-3 gap-1">
+                                        <div className="h-1 bg-zinc-200 rounded-sm" />
+                                        <div className="h-1 bg-zinc-200 rounded-sm" />
+                                        <div className="h-1 bg-zinc-200 rounded-sm" />
+                                      </div>
+                                      <div className="space-y-0.5">
+                                        <div className="h-0.5 w-full bg-zinc-200 rounded-sm" />
+                                        <div className="h-0.5 w-4/5 bg-zinc-200 rounded-sm" />
+                                      </div>
+                                    </div>
+                                  );
+                                }
+
+                                if (layout === "split-sidebar") {
+                                  return (
+                                    <div className="absolute inset-0 p-2 flex flex-col gap-1.5 bg-white font-sans select-none">
+                                      <div className={`h-1.5 w-18 ${primaryBg} rounded-sm`} />
+                                      <div className="flex-1 grid grid-cols-3 gap-1.5 border-t border-zinc-200 pt-1">
+                                        <div className="border-r border-zinc-200 pr-1 space-y-1">
+                                          <div className="h-0.5 w-full bg-zinc-300 rounded-sm" />
+                                          <div className="h-0.5 w-3/4 bg-zinc-200 rounded-sm" />
+                                        </div>
+                                        <div className="col-span-2 space-y-1">
+                                          <div className="h-0.5 w-full bg-zinc-300 rounded-sm" />
+                                          <div className="h-0.5 w-5/6 bg-zinc-200 rounded-sm" />
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                }
 
                                 if (layout === "sidebar") {
                                   return (
@@ -1064,6 +1178,39 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                             className="block w-full p-3 rounded-lg border border-input bg-background text-xs text-foreground focus:outline-none resize-none leading-relaxed"
                           />
                         </div>
+
+                        <div className="space-y-2 border-t border-border pt-3">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase">Project Highlights</span>
+                            <button
+                              type="button"
+                              onClick={() => handleAddBullet("projects", projIdx)}
+                              className="px-2 py-1 rounded bg-secondary hover:bg-muted border border-border text-[9px] font-bold text-foreground transition-all cursor-pointer flex items-center gap-1"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>Add Bullet</span>
+                            </button>
+                          </div>
+                          <div className="space-y-2">
+                            {proj.bullets?.map((bullet: string, bulletIdx: number) => (
+                              <div key={bulletIdx} className="flex gap-2 items-start bg-background p-1.5 rounded border border-border">
+                                <textarea
+                                  rows={2}
+                                  value={bullet}
+                                  onChange={(e) => handleUpdateBullet("projects", projIdx, bulletIdx, e.target.value)}
+                                  className="w-full bg-transparent border-none text-[10.5px] leading-relaxed resize-none focus:outline-none focus:ring-0 text-foreground"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveBullet("projects", projIdx, bulletIdx)}
+                                  className="text-muted-foreground hover:text-red-400 p-0.5 shrink-0"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1170,9 +1317,10 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                   ) : (
                     <div className="space-y-2">
                       {structuredData.certifications.map((cert, idx: number) => (
-                        <div key={idx} className="flex gap-2 items-center bg-background border border-border rounded p-1.5">
+                        <div key={idx} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_76px_auto] gap-2 items-center bg-background border border-border rounded p-2">
                           <input
                             type="text"
+                            placeholder="Certification name"
                             value={typeof cert === "string" ? cert : cert.name}
                             onChange={(e) => {
                               const updated = [...(structuredData?.certifications || [])];
@@ -1181,12 +1329,35 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                             }}
                             className="w-full bg-transparent border-none text-[10.5px] px-1 text-foreground focus:outline-none"
                           />
+                          <input
+                            type="text"
+                            placeholder="Issuer (optional)"
+                            value={typeof cert === "string" ? "" : cert.issuer}
+                            onChange={(e) => {
+                              const updated = [...(structuredData?.certifications || [])];
+                              updated[idx] = { name: typeof cert === "string" ? cert : cert.name, issuer: e.target.value, year: typeof cert === "string" ? "" : cert.year };
+                              setStructuredData((prev) => (prev ? { ...prev, certifications: updated } : prev));
+                            }}
+                            className="w-full bg-transparent border-l border-border text-[10.5px] px-2 text-foreground focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Year"
+                            value={typeof cert === "string" ? "" : cert.year}
+                            onChange={(e) => {
+                              const updated = [...(structuredData?.certifications || [])];
+                              updated[idx] = { name: typeof cert === "string" ? cert : cert.name, issuer: typeof cert === "string" ? "" : cert.issuer, year: e.target.value };
+                              setStructuredData((prev) => (prev ? { ...prev, certifications: updated } : prev));
+                            }}
+                            className="w-full bg-transparent border-l border-border text-[10.5px] px-2 text-foreground focus:outline-none"
+                          />
                           <button
+                            type="button"
                             onClick={() => {
                               const updated = (structuredData?.certifications || []).filter((_, i) => i !== idx);
                               setStructuredData((prev) => (prev ? { ...prev, certifications: updated } : prev));
                             }}
-                            className="text-muted-foreground hover:text-red-400 p-0.5"
+                            className="text-muted-foreground hover:text-red-400 p-0.5 justify-self-end"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1237,6 +1408,140 @@ export default function ResumeEditPage({ params }: { params: Promise<{ id: strin
                       ))}
                     </div>
                   )}
+                </div>
+
+                {/* Languages list */}
+                <div className="space-y-3 p-4 bg-card border border-border rounded-xl">
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-xs font-bold uppercase text-primary tracking-wide">Languages</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStructuredData((prev) =>
+                          prev ? { ...prev, languages: [...(prev.languages || []), "English (Fluent)"] } : prev
+                        );
+                      }}
+                      className="px-2 py-1 rounded bg-secondary hover:bg-muted border border-border text-[9px] font-bold text-foreground transition-all cursor-pointer flex items-center gap-1"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+                  {(!structuredData?.languages || structuredData.languages.length === 0) ? (
+                    <p className="text-[10px] text-muted-foreground italic">No languages listed.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {structuredData.languages.map((lang: string, idx: number) => (
+                        <div key={idx} className="flex gap-2 items-center bg-background border border-border rounded p-1.5">
+                          <input
+                            type="text"
+                            value={lang}
+                            onChange={(e) => {
+                              const updated = [...(structuredData?.languages || [])];
+                              updated[idx] = e.target.value;
+                              setStructuredData((prev) => (prev ? { ...prev, languages: updated } : prev));
+                            }}
+                            className="w-full bg-transparent border-none text-[10.5px] px-1 text-foreground focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = (structuredData?.languages || []).filter((_, i) => i !== idx);
+                              setStructuredData((prev) => (prev ? { ...prev, languages: updated } : prev));
+                            }}
+                            className="text-muted-foreground hover:text-red-400 p-0.5"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* JSON Editor & Export Tab */}
+            {activeEditorTab === "json" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
+                  <div>
+                    <h3 className="text-sm font-bold">Structured Resume JSON</h3>
+                    <p className="text-[11px] text-muted-foreground">
+                      Inspect, validate, copy, download, or import schema-normalized JSON.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(jsonEditorText).catch(() => null);
+                        setJsonCopied(true);
+                        setTimeout(() => setJsonCopied(false), 1600);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-secondary text-[11px] font-semibold cursor-pointer"
+                    >
+                      {jsonCopied ? "Copied JSON" : "Copy JSON"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const blob = new Blob([jsonEditorText], { type: "application/json" });
+                        const url = window.URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `${(structuredData?.personalInfo.fullName || "resume").replace(/\s+/g, "_")}.json`;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        window.URL.revokeObjectURL(url);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-secondary text-[11px] font-semibold cursor-pointer"
+                    >
+                      Download .json
+                    </button>
+                  </div>
+                </div>
+
+                <textarea
+                  rows={18}
+                  value={jsonEditorText}
+                  onChange={(e) => setJsonEditorText(e.target.value)}
+                  aria-label="Resume structured JSON editor"
+                  className="w-full rounded-xl border border-input bg-background p-3 font-mono text-[11px] leading-relaxed text-foreground focus:outline-none focus:border-primary"
+                />
+
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (structuredData) {
+                        setJsonEditorText(JSON.stringify(normalizeResumeData(structuredData), null, 2));
+                        setError("");
+                      }
+                    }}
+                    className="px-3 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-secondary cursor-pointer"
+                  >
+                    Reset from Form
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = parseAndNormalizeResumeJson(jsonEditorText);
+                      if (!res.ok) {
+                        setError(res.error);
+                        setSuccess("");
+                        return;
+                      }
+                      setError("");
+                      setStructuredData(res.data);
+                      setJsonEditorText(JSON.stringify(res.data, null, 2));
+                      setSuccess("Valid JSON applied to live preview and editor.");
+                    }}
+                    className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-95 cursor-pointer"
+                  >
+                    Validate &amp; Apply JSON
+                  </button>
                 </div>
               </div>
             )}
