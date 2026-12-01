@@ -14,27 +14,43 @@ export async function ensureCareerCatalogSeeded(): Promise<void> {
 
   pendingSync = (async () => {
     try {
-      for (const skill of CANONICAL_SKILLS) {
-        await prisma.skillDefinition.upsert({
-          where: { slug: skill.slug },
-          update: {
-            canonicalName: skill.canonicalName,
-            category: skill.category,
-            aliases: skill.aliases as Prisma.InputJsonValue,
-            prerequisiteSlugs: skill.prerequisiteSlugs as Prisma.InputJsonValue,
-            description: skill.description,
-            defaultResources: skill.resources as unknown as Prisma.InputJsonValue,
-          },
-          create: {
-            slug: skill.slug,
-            canonicalName: skill.canonicalName,
-            category: skill.category,
-            aliases: skill.aliases as Prisma.InputJsonValue,
-            prerequisiteSlugs: skill.prerequisiteSlugs as Prisma.InputJsonValue,
-            description: skill.description,
-            defaultResources: skill.resources as unknown as Prisma.InputJsonValue,
-          },
-        });
+      // Fast-path check: skip 100+ remote upserts when catalog is already populated
+      const [skillCount, roleCount] = await Promise.all([
+        prisma.skillDefinition.count(),
+        prisma.roleTemplate.count({ where: { isSystem: true } }),
+      ]);
+      if (skillCount >= CANONICAL_SKILLS.length && roleCount >= SYSTEM_ROLE_TEMPLATES.length) {
+        catalogSynced = true;
+        return;
+      }
+
+      const chunkSize = 6;
+      for (let i = 0; i < CANONICAL_SKILLS.length; i += chunkSize) {
+        const chunk = CANONICAL_SKILLS.slice(i, i + chunkSize);
+        await Promise.all(
+          chunk.map((skill) =>
+            prisma.skillDefinition.upsert({
+              where: { slug: skill.slug },
+              update: {
+                canonicalName: skill.canonicalName,
+                category: skill.category,
+                aliases: skill.aliases as Prisma.InputJsonValue,
+                prerequisiteSlugs: skill.prerequisiteSlugs as Prisma.InputJsonValue,
+                description: skill.description,
+                defaultResources: skill.resources as unknown as Prisma.InputJsonValue,
+              },
+              create: {
+                slug: skill.slug,
+                canonicalName: skill.canonicalName,
+                category: skill.category,
+                aliases: skill.aliases as Prisma.InputJsonValue,
+                prerequisiteSlugs: skill.prerequisiteSlugs as Prisma.InputJsonValue,
+                description: skill.description,
+                defaultResources: skill.resources as unknown as Prisma.InputJsonValue,
+              },
+            })
+          )
+        );
       }
 
       for (const role of SYSTEM_ROLE_TEMPLATES) {
@@ -56,32 +72,34 @@ export async function ensureCareerCatalogSeeded(): Promise<void> {
           },
         });
 
-        for (const req of role.requirements) {
-          await prisma.roleSkillRequirement.upsert({
-            where: {
-              roleTemplateId_skillSlug: {
+        await Promise.all(
+          role.requirements.map((req) =>
+            prisma.roleSkillRequirement.upsert({
+              where: {
+                roleTemplateId_skillSlug: {
+                  roleTemplateId: upsertedRole.id,
+                  skillSlug: req.skillSlug,
+                },
+              },
+              update: {
+                importance: req.importance,
+                importanceWeight: req.importanceWeight,
+                targetProficiency: req.targetProficiency,
+                recommendedOrder: req.recommendedOrder,
+                rationale: req.rationale,
+              },
+              create: {
                 roleTemplateId: upsertedRole.id,
                 skillSlug: req.skillSlug,
+                importance: req.importance,
+                importanceWeight: req.importanceWeight,
+                targetProficiency: req.targetProficiency,
+                recommendedOrder: req.recommendedOrder,
+                rationale: req.rationale,
               },
-            },
-            update: {
-              importance: req.importance,
-              importanceWeight: req.importanceWeight,
-              targetProficiency: req.targetProficiency,
-              recommendedOrder: req.recommendedOrder,
-              rationale: req.rationale,
-            },
-            create: {
-              roleTemplateId: upsertedRole.id,
-              skillSlug: req.skillSlug,
-              importance: req.importance,
-              importanceWeight: req.importanceWeight,
-              targetProficiency: req.targetProficiency,
-              recommendedOrder: req.recommendedOrder,
-              rationale: req.rationale,
-            },
-          });
-        }
+            })
+          )
+        );
       }
 
       catalogSynced = true;

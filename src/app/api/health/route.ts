@@ -27,7 +27,7 @@ export async function GET() {
   try {
     const start = Date.now();
     const res = await fetch(buildMlServiceUrl("/health"), {
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(6500),
       cache: "no-store",
     });
     if (res.ok) {

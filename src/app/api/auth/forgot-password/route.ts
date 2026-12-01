@@ -2,6 +2,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import crypto from "crypto";
+import nodemailer from "nodemailer";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -57,7 +58,13 @@ export async function POST(req: Request) {
       const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
       const resetPath = `/reset-password?token=${rawToken}`;
 
-      if (!smtpConfigured) {
+      const smtpHost = process.env.SMTP_HOST?.trim();
+      const smtpUser = process.env.SMTP_USER?.trim();
+      const smtpPass = process.env.SMTP_PASS?.trim();
+      const smtpPort = Number(process.env.SMTP_PORT || 587);
+      const resetUrl = `${appUrl}${resetPath}`;
+
+      if (!smtpHost || !smtpUser || !smtpPass) {
         logInfo("password_reset_token_created_unconfigured_smtp", {
           userId: user.id,
           expiresAt: expiresAt.toISOString(),
@@ -68,12 +75,35 @@ export async function POST(req: Request) {
           message:
             "Reset token created, but SMTP email delivery is not configured on this server.",
           ...(process.env.NODE_ENV !== "production"
-            ? { devResetUrl: `${appUrl}${resetPath}` }
+            ? { devResetUrl: resetUrl }
             : {}),
         });
       }
 
-      logInfo("password_reset_token_issued", { userId: user.id });
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: Number.isFinite(smtpPort) ? smtpPort : 587,
+        secure: smtpPort === 465,
+        auth: {
+          user: smtpUser,
+          pass: smtpPass,
+        },
+      });
+
+      await transporter.sendMail({
+        from: process.env.SMTP_FROM?.trim() || `SkillBridge AI <${smtpUser}>`,
+        to: email,
+        subject: "SkillBridge AI — Password Reset Link",
+        text: `Reset your SkillBridge AI password using the link below (valid for 30 minutes):\n\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email.`,
+        html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:10px;">
+          <h2 style="color:#059669;margin-top:0;">SkillBridge AI Password Reset</h2>
+          <p style="color:#334155;">Click the button below to reset your password. This link expires in <strong>30 minutes</strong>.</p>
+          <p style="margin:24px 0;"><a href="${resetUrl}" style="background:#059669;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600;">Reset Password</a></p>
+          <p style="font-size:12px;color:#64748b;word-break:break-all;">Or open: ${resetUrl}</p>
+        </div>`,
+      });
+
+      logInfo("password_reset_email_sent", { userId: user.id });
     }
 
     return NextResponse.json({

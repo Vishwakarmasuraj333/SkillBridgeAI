@@ -26,8 +26,8 @@ export function getAvailableProvidersFromEnv(
 
   const geminiKey = env.GEMINI_API_KEY?.trim() || "";
   if (geminiKey.length > 0) {
-    const primary = env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-    const fallback = env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-2.5-flash-lite";
+    const primary = env.GEMINI_MODEL?.trim() || "gemini-3-flash-preview";
+    const fallback = env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.1-flash-lite";
     const seen = new Set<string>();
     for (const model of [primary, fallback]) {
       if (!model || seen.has(model)) continue;

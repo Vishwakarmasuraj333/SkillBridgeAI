@@ -41,13 +41,20 @@ export interface ChatTurnMessage {
 
 export function getGeminiChatConfig() {
   const apiKey = process.env.GEMINI_API_KEY?.trim() || "";
-  const primaryModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-2.5-flash-lite";
+  const primaryModel = process.env.GEMINI_MODEL?.trim() || "gemini-3-flash-preview";
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.1-flash-lite";
   return {
     configured: apiKey.length > 0,
     primaryModel,
     fallbackModel,
-    candidateModels: Array.from(new Set([primaryModel, fallbackModel])),
+    candidateModels: Array.from(
+      new Set([
+        primaryModel,
+        fallbackModel,
+        "gemini-3-flash-preview",
+        "gemini-3.1-flash-lite",
+      ])
+    ),
   };
 }
 

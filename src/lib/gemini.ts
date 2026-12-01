@@ -15,8 +15,11 @@ function getCandidateModels(): string[] {
   const configured = process.env.GEMINI_MODEL?.trim();
   const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim();
   const candidates = [
-    configured || "gemini-2.5-flash",
-    fallback || "gemini-2.5-flash-lite",
+    configured || "gemini-3-flash-preview",
+    fallback || "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
   ];
   return Array.from(new Set(candidates));
 }

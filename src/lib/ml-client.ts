@@ -23,7 +23,7 @@ export async function fetchMlService<T>(
         "Content-Type": "application/json",
         ...(options?.headers || {}),
       },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(12000),
       cache: "no-store",
     });
 
