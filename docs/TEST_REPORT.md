@@ -11,26 +11,31 @@
 | --- | --- | :---: | --- |
 | TypeScript Strict Check | `npx tsc --noEmit` | `0` | **0 errors** across the workspace |
 | Full-Repo ESLint | `npm run lint` | `0` | **0 errors, 0 warnings** |
-| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **23 passed, 0 failed, 0 skipped** in `4649.6612ms` (includes zero-denominator conversion, query validation, CSV formula escaping, Gemini classifier & mocked stream transport) |
-| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe ml-service -v` | `0` | **5 passed, 0 failed** in `5.33s` (1 FastAPI TestClient httpx deprecation warning) |
-| Full Production Build | `npm run build` (`prisma generate && next build`) | `0` | Prisma Client `v6.19.3` generated (`205ms`); Turbopack compiled in `18.7s`, TS finished in `13.8s`, 33/33 static/SSG pages + `/api/analytics/*` + Proxy middleware |
+| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`, `tests/documents.test.mjs`) | `0` | **29 passed, 0 failed, 0 skipped** in `793.9411ms` (includes file magic-byte/ZIP-bomb/dimension/page-limit validation, path-traversal blocking, state-machine enforcement, deterministic extraction, cross-doc conflict mapping, `manuallyEdited` protection, analytics, and Gemini classifier/stream checks) |
+| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe ml-service -v` | `0` | **5 passed, 0 failed** in `5.66s` (1 FastAPI TestClient httpx deprecation warning) |
+| Full Production Build | `npx next build` | `0` | Turbopack compiled `/dashboard/documents`, all 12 `/api/documents*`, `/api/form-templates`, and `/api/form-drafts*` routes cleanly (Note: `prisma generate` inside `npm run build` hits a Windows DLL lock (`EPERM`) while a live `next dev` process holds `query_engine-windows.dll.node` on port `3000`) |
 | Dependency Security Audit | `npm audit --audit-level=high` | Non-zero | **24 vulnerabilities** (`9 moderate`, `14 high`, `1 critical`) reported in lockfile dependencies (tracked in CI & security review; major upgrades withheld to avoid unrequested breaking changes) |
 
 ---
 
 ## 2. Live End-to-End & Isolation Verification (`http://localhost:3000` + Live MariaDB + Live Gemini + ML `:8001`)
 
-Verified against live Next.js (`http://localhost:3000`), XAMPP MariaDB (`skillbridge_db`, 25 Prisma tables), `@google/genai` (`v1beta` with `gemini-2.5-flash`), public GitHub API, and FastAPI ML (`127.0.0.1:8001`):
+Verified against live Next.js (`http://localhost:3000`), XAMPP MariaDB (`skillbridge_db`, 31 Prisma tables including 6 Document Assistant models), `@google/genai` (`v1beta` with `gemini-2.5-flash`), public GitHub API, and FastAPI ML (`127.0.0.1:8001`):
 
-1. **System Health (`/api/health`)**: `ok: true`, `webApp: "online"`, `database: "connected"` (`10ms`), `aiGemini.configured: true`, `googleOAuth.configured: true`, `githubApi.configured: true` (`tokenConfigured: false`), `mlService: "online"` (`5ms`).
+1. **System Health (`/api/health`)**: `ok: true`, `webApp: "online"`, `database: "connected"` (`88ms`), `aiGemini.configured: true`, `googleOAuth.configured: true`, `githubApi.configured: true` (`tokenConfigured: false`), `mlService: "online"` (`7ms`).
 2. **Google OAuth PKCE Initiation (`GET /api/auth/google`)**: Returns `307` redirect to `accounts.google.com` with `code_challenge_method=S256` and `redirect_uri=http://localhost:3000/api/auth/google/callback`. *(Full interactive Google account callback sign-in requires configuring the Authorised Redirect URI and Consent Screen Test Users in Google Cloud Console and completing consent in a live browser.)*
 3. **Route Protection & Full Dashboard Coverage**:
-   - Unauthenticated requests to `/dashboard`, `/dashboard/resume-upload`, `/dashboard/assistant`, and `/dashboard/admin` return HTTP `307` redirecting to `/login` (`src/proxy.ts` + `DashboardLayout`).
-   - Unauthenticated requests to private APIs return HTTP `401 Unauthorized`.
-   - Authenticated sweep across all **24 `/dashboard/*` page routes** returned HTTP `200` (0 `404` errors).
-4. **Career & Pipeline Analytics Endpoints (`/api/analytics/career`, `/api/analytics/pipeline`, `/api/analytics/export`)**: Passed live authenticated checks (`200` on career, pipeline, and `text/csv` export; `400` on invalid filters; `401` on unauthenticated export; `readiness=71`, `skillCov=90`, `statuses=8`, zero-denominator `null` rates verified in `tests/live-isolation.mjs`).
-5. **Cross-User Isolation & Security (`node tests/live-isolation.mjs`)**: Passed (`exit code 0`) — verified cross-user read/update/delete rejection (`404`/`403`) on resumes, CRM applications, chat conversations, CSV export isolation, zero-data analytics consistency, and invalid upload rejection (`400`).
-6. **Full 11-Journey Live E2E Suite (`node tests/live-e2e-full.mjs`)**: **Passed `11/11` (`exit code 0`)** *(run prior to the final analytics UI/API expansion)*:
+   - Unauthenticated requests to `/dashboard`, `/dashboard/documents`, `/dashboard/resume-upload`, `/dashboard/assistant`, and `/dashboard/admin` return HTTP `307` redirecting to `/login` (`src/proxy.ts` + `DashboardLayout`).
+   - Unauthenticated requests to private APIs (including `/api/documents`) return HTTP `401 Unauthorized`.
+4. **AI Document Understanding & Smart Form Filling E2E (`node tests/live-documents-e2e.mjs`)**: Passed (`LIVE_DOCUMENT_E2E_OK`, `exit code 0`) — verified:
+   - Unauthenticated `/api/documents` blocked (`401`) and spoofed `.pdf` (`MZ-NOT-A-PDF`) rejected (`400`)
+   - Multi-document upload, SHA-256 deduplication (`deduplicatedCount === 1`), processing pipeline, status & field evidence endpoints, and human field approval (`COMPLETED`)
+   - Strict cross-user isolation (`User B` receives `404` on `User A`'s document metadata, `/file` preview, `/extraction`, `/form-drafts/[id]`, and `DELETE`)
+   - Cross-document conflict detection (`conflictsDetected >= 1`), `trustedDocumentId` selection, manual edits & validation (`POST /api/form-drafts/[id]/validate`)
+   - Export confirmation enforcement (returns `400` without `confirmed=1`), real JSON & `%PDF-` export download with `confirmed=1`, and cascade delete leaving `/file` returning `404`
+5. **Career & Pipeline Analytics Endpoints (`/api/analytics/career`, `/api/analytics/pipeline`, `/api/analytics/export`)**: Passed live authenticated checks (`200` on career, pipeline, and `text/csv` export; `400` on invalid filters; `401` on unauthenticated export; `readiness=71`, `skillCov=90`, `statuses=8`, zero-denominator `null` rates verified in `tests/live-isolation.mjs`).
+6. **Cross-User Isolation & Security (`node tests/live-isolation.mjs`)**: Passed (`exit code 0`) — verified cross-user read/update/delete rejection (`404`/`403`) on resumes, CRM applications, chat conversations, CSV export isolation, zero-data analytics consistency, and invalid upload rejection (`400`).
+7. **Full 11-Journey Live E2E Suite (`node tests/live-e2e-full.mjs`)**: **Passed `11/11` (`exit code 0`)** *(run prior to the final analytics and document assistant expansion)*:
    - Journey 1: Temporary user registration, `/dashboard` (`200`), and `/api/dashboard/stats?range=30` (`200`, includes `charts.applicationsOverTime`)
    - Journey 2: Gemini Career Copilot conversation creation + live SSE stream (`event: done`)
    - Journey 3: Reload persisted conversation & verify saved messages (`GET /api/assistant/conversations/[id]`)

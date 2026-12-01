@@ -31,7 +31,15 @@ node prisma/seed.mjs
 - Public repositories work without authentication up to GitHub's unauthenticated rate limit (60 requests/hr/IP).
 - Set `GITHUB_TOKEN` (fine-grained read-only public access token) to increase API rate limits to 5,000 requests/hr.
 
-## 6. Python ML Service (`ml-service/`)
+## 6. AI Document Understanding & Private File Storage
+- `DOCUMENT_STORAGE_DIR`: Private server disk folder outside `public/` (default `.storage/documents`).
+- `DOCUMENT_MAX_FILE_BYTES`: Per-file upload limit in bytes (default `10485760` = 10 MB).
+- `DOCUMENT_MAX_USER_QUOTA_BYTES`: Per-user cumulative storage quota in bytes (default `52428800` = 50 MB).
+- `DOCUMENT_MAX_PAGES`: Maximum PDF page count accepted during structural validation (default `25`).
+- `DOCUMENT_RETENTION_DAYS`: Document retention window in days (default `30`).
+- **OCR Note:** Scanned/image-only PDFs and images (`PNG`, `JPEG`, `WEBP`) require a configured `GEMINI_API_KEY` for AI OCR extraction; plain text (`TXT`), digital PDFs (`PDF`), and Word (`DOCX`) files also extract deterministically without OCR.
+
+## 7. Python ML Service (`ml-service/`)
 - `ML_SERVICE_URL`: Default `http://127.0.0.1:8001`.
 Start the service:
 ```bash

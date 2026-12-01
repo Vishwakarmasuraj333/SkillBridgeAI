@@ -31,6 +31,7 @@ import {
   ChevronRight,
   MessageSquareText,
   ShieldCheck,
+  FileSearch,
 } from "lucide-react";
 import LogoutConfirmModal from "./LogoutConfirmModal";
 import { SkillBridgeLogo, SkillBridgeMark } from "@/components/brand/SkillBridgeLogo";
@@ -51,6 +52,7 @@ interface User {
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   dashboard: LayoutDashboard,
   assistant: MessageSquareText,
+  documents: FileSearch,
   upload: Upload,
   analysis: BarChart3,
   builder: FileText,

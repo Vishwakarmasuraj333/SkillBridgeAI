@@ -55,3 +55,6 @@ ml-service/.pytest_cache/
 # test artifacts
 /playwright-report/
 /test-results/
+
+# private local document uploads
+/.storage/

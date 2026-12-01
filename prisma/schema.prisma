@@ -42,7 +42,12 @@ model User {
   chatMessages           ChatMessage[]
   chatFeedbacks          ChatFeedback[]
   jobApplications        JobApplication[]
-  isPremium              Boolean                 @default(false)
+  documents              DocumentRecord[]
+  documentJobs           DocumentProcessingJob[]
+  documentExtractions    DocumentExtractionResult[]
+  documentFields         DocumentExtractedField[]
+  formDrafts             FormDraft[]
+  isPremium              Boolean                    @default(false)
   premiumUntil           DateTime?
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
@@ -499,4 +504,146 @@ model JobApplication {
 
   @@index([userId, status, updatedAt])
   @@index([userId, deadline])
+}
+
+model DocumentRecord {
+  id                 String                     @id @default(cuid())
+  userId             String
+  originalFileName   String
+  mimeType           String
+  detectedFileType   String // PDF | DOCX | TXT | PNG | JPEG | WEBP
+  sizeBytes          Int
+  sha256Hash         String
+  storageKey         String                     @unique
+  status             String                     @default("UPLOADED") // UPLOADED | QUEUED | EXTRACTING | ANALYZING | NEEDS_REVIEW | COMPLETED | FAILED
+  extractionMethod   String?
+  extractionOutcome  String? // EXTRACTED_TEXT | OCR_TEXT | PARTIALLY_READABLE | PASSWORD_PROTECTED | CORRUPTED | EMPTY | UNSUPPORTED | AI_PROVIDER_FAILED
+  pageCount          Int?
+  extractedCharCount Int                        @default(0)
+  rawTextPreview     String?                    @db.Text
+  retentionExpiresAt DateTime?
+  errorCode          String?
+  errorMessage       String?                    @db.Text
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  user        User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs        DocumentProcessingJob[]
+  extractions DocumentExtractionResult[]
+  fields      DocumentExtractedField[]
+
+  @@index([userId, status, createdAt])
+  @@index([userId, sha256Hash])
+  @@index([retentionExpiresAt])
+}
+
+model DocumentProcessingJob {
+  id             String    @id @default(cuid())
+  documentId     String
+  userId         String
+  idempotencyKey String
+  status         String    @default("QUEUED") // QUEUED | EXTRACTING | ANALYZING | NEEDS_REVIEW | COMPLETED | FAILED
+  startedAt      DateTime?
+  completedAt    DateTime?
+  errorCode      String?
+  errorMessage   String?   @db.Text
+  metadata       Json?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  document DocumentRecord @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, idempotencyKey])
+  @@index([documentId, createdAt])
+  @@index([userId, status])
+}
+
+model DocumentExtractionResult {
+  id              String   @id @default(cuid())
+  documentId      String
+  userId          String
+  schemaVersion   String   @default("1.0.0")
+  documentType    String?
+  documentDate    String?
+  expiryDate      String?
+  referenceNumber String?
+  summary         String?  @db.Text
+  structuredData  Json
+  modelUsed       String?
+  provider        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  document DocumentRecord           @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fields   DocumentExtractedField[]
+
+  @@index([documentId, createdAt])
+  @@index([userId])
+}
+
+model DocumentExtractedField {
+  id               String   @id @default(cuid())
+  documentId       String
+  extractionId     String
+  userId           String
+  fieldKey         String
+  extractedValue   Json?
+  editedValue      Json?
+  sourceDocumentId String
+  pageNumber       Int?
+  sourceSection    String?
+  evidenceSnippet  String?  @db.Text
+  extractionMethod String   @default("ai-structured") // deterministic-parser | ai-structured | ocr
+  confidence       Float?
+  reviewStatus     String   @default("PENDING") // PENDING | APPROVED | EDITED | REJECTED
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  document   DocumentRecord           @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  extraction DocumentExtractionResult @relation(fields: [extractionId], references: [id], onDelete: Cascade)
+  user       User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, fieldKey])
+  @@index([extractionId])
+  @@index([userId])
+}
+
+model FormTemplate {
+  id           String      @id @default(cuid())
+  slug         String      @unique
+  version      String      @default("1.0.0")
+  name         String
+  description  String?     @db.Text
+  category     String // RESUME_PROFILE | JOB_APPLICATION | EDUCATION | EMPLOYMENT_HISTORY | CUSTOM
+  fieldsSchema Json
+  isSystem     Boolean     @default(true)
+  createdById  String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  drafts FormDraft[]
+
+  @@index([category, isSystem])
+}
+
+model FormDraft {
+  id                String    @id @default(cuid())
+  userId            String
+  templateId        String
+  title             String
+  status            String    @default("DRAFT") // DRAFT | VALIDATED | READY_FOR_EXPORT
+  sourceDocumentIds Json
+  fieldValues       Json
+  fieldMetadata     Json
+  lastValidatedAt   DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template FormTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+  @@index([templateId])
 }
