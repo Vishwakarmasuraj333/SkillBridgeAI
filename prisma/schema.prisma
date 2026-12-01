@@ -47,6 +47,12 @@ model User {
   documentExtractions    DocumentExtractionResult[]
   documentFields         DocumentExtractedField[]
   formDrafts             FormDraft[]
+  careerProfile          CareerProfile?
+  skillEvidences         SkillEvidence[]
+  skillAssessments       SkillAssessmentSession[]
+  roadmapVersions        RoadmapVersion[]
+  roadmapTasks           RoadmapTask[]
+  roadmapEvents          RoadmapProgressEvent[]
   isPremium              Boolean                    @default(false)
   premiumUntil           DateTime?
   createdAt              DateTime                @default(now())
@@ -330,38 +336,282 @@ model RepositoryFinding {
 }
 
 model CareerRoadmap {
-  id                 String            @id @default(cuid())
-  userId             String
-  targetRole         String
-  currentSkills      Json
-  missingSkills      Json
-  skillGapSummary    String?           @db.LongText
-  weeklyPlan         Json
-  projectSuggestions Json
-  status             String            @default("ACTIVE")
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  id                      String                 @id @default(cuid())
+  userId                  String
+  title                   String?
+  targetRole              String
+  goalType                String                 @default("ROLE_TRANSITION") // ROLE_TRANSITION | UPSKILL | JOB_SPECIFIC | CUSTOM
+  currentSkills           Json
+  missingSkills           Json
+  skillGapSummary         String?                @db.LongText
+  weeklyPlan              Json
+  projectSuggestions      Json
+  interviewPrepPlan       Json?
+  dataSourcesSummary      Json?
+  adaptationSuggestions   Json?
+  status                  String                 @default("ACTIVE") // DRAFT | ACTIVE | PAUSED | ARCHIVED | COMPLETED
+  currentVersion          Int                    @default(1)
+  weeklyHoursBudget       Int                    @default(8)
+  targetDeadline          DateTime?
+  estimatedTotalHours     Float                  @default(0)
+  estimatedCompletionDate DateTime?
+  archivedAt              DateTime?
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
 
-  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   milestones CareerMilestone[]
+  versions   RoadmapVersion[]
+  phases     RoadmapPhase[]
+  tasks      RoadmapTask[]
+  events     RoadmapProgressEvent[]
 
-  @@index([userId, createdAt])
+  @@index([userId, status, createdAt])
 }
 
 model CareerMilestone {
-  id          String    @id @default(cuid())
-  roadmapId   String
-  weekNumber  Int
-  title       String
-  description String    @db.Text
-  category    String    @default("SKILL")
-  isCompleted Boolean   @default(false)
-  completedAt DateTime?
-  createdAt   DateTime  @default(now())
+  id             String    @id @default(cuid())
+  roadmapId      String
+  phaseId        String?
+  weekNumber     Int
+  title          String
+  description    String    @db.Text
+  category       String    @default("SKILL")
+  deliverable    String?   @db.Text
+  reviewCriteria String?   @db.Text
+  dependencyIds  Json?
+  status         String    @default("PENDING") // PENDING | IN_PROGRESS | COMPLETED
+  isCompleted    Boolean   @default(false)
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
 
   roadmap CareerRoadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  phase   RoadmapPhase? @relation(fields: [phaseId], references: [id], onDelete: SetNull)
 
   @@index([roadmapId, weekNumber])
+  @@index([phaseId])
+}
+
+model CareerProfile {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  targetRole           String?
+  currentRole          String?
+  educationSummary     String?   @db.Text
+  experienceLevel      String    @default("JUNIOR") // ENTRY | JUNIOR | MID | SENIOR | LEAD
+  technicalSkills      Json      // Array<{ name, selfProficiency: 1..5, category? }>
+  projectsEvidence     Json?     // Array<{ title, summary, url?, skills? }>
+  certifications       Json?     // Array<{ name, issuer?, year? }>
+  preferredDomains     Json?     // string[]
+  weeklyHoursAvailable Int       @default(8)
+  targetTimelineWeeks  Int?
+  targetCompletionDate DateTime?
+  learningPreferences  Json?     // { style?, pacing?, focus? }
+  preferredLanguage    String    @default("en")
+  explanationLevel     String    @default("INTERMEDIATE") // BEGINNER | INTERMEDIATE | ADVANCED
+  careerGoals          String?   @db.Text
+  constraints          String?   @db.Text
+  approvedResumeIds    Json?     // string[] explicitly opted in by user
+  approvedDocumentIds  Json?     // string[] explicitly opted in by user
+  onboardingCompleted  Boolean   @default(false)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SkillDefinition {
+  id                String   @id @default(cuid())
+  slug              String   @unique
+  canonicalName     String
+  category          String
+  aliases           Json     // string[]
+  prerequisiteSlugs Json     // string[]
+  description       String?  @db.Text
+  defaultResources  Json?    // Array<{ title, url, isFree, provider }>
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([category])
+}
+
+model RoleTemplate {
+  id           String                 @id @default(cuid())
+  slug         String                 @unique
+  title        String
+  version      String                 @default("1.0.0")
+  domain       String
+  description  String?                @db.Text
+  isSystem     Boolean                @default(true)
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  requirements RoleSkillRequirement[]
+
+  @@index([domain])
+}
+
+model RoleSkillRequirement {
+  id                String       @id @default(cuid())
+  roleTemplateId    String
+  skillSlug         String
+  importance        String       @default("REQUIRED") // REQUIRED | PREFERRED
+  importanceWeight  Float        @default(1.0)
+  targetProficiency Int          @default(3) // 1..5
+  recommendedOrder  Int          @default(1)
+  rationale         String?      @db.Text
+  roleTemplate      RoleTemplate @relation(fields: [roleTemplateId], references: [id], onDelete: Cascade)
+
+  @@unique([roleTemplateId, skillSlug])
+  @@index([skillSlug])
+}
+
+model SkillEvidence {
+  id               String   @id @default(cuid())
+  userId           String
+  skillSlug        String
+  canonicalName    String
+  evidenceType     String   // SELF_REPORTED | ASSESSED | PROJECT_VERIFIED | RESUME_APPROVED | DOCUMENT_APPROVED | GITHUB_VERIFIED
+  proficiencyLevel Int      @default(0) // 0=unknown/no evidence, 1..5 ordinal scale
+  confidence       Float    @default(0.5)
+  sourceRef        Json?    // { kind, id?, label }
+  verifiedAt       DateTime @default(now())
+  staleAfterDays   Int      @default(180)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillSlug, evidenceType])
+  @@index([userId, skillSlug])
+}
+
+model SkillAssessmentSession {
+  id                 String                    @id @default(cuid())
+  userId             String
+  version            String                    @default("1.0.0")
+  skillSlug          String
+  roleTitle          String?
+  assessmentMode     String                    @default("MIXED") // MCQ | SCENARIO | PROJECT_EVIDENCE | MIXED
+  status             String                    @default("IN_PROGRESS") // IN_PROGRESS | COMPLETED
+  questionSet        Json
+  scorePct           Int?
+  derivedProficiency Int?                      // 0..5
+  weakTopics         Json?
+  artifactUrl        String?
+  mentorNotes        String?                   @db.Text
+  startedAt          DateTime                  @default(now())
+  completedAt        DateTime?
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+
+  user      User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  responses SkillAssessmentResponse[]
+
+  @@index([userId, skillSlug, createdAt])
+}
+
+model SkillAssessmentResponse {
+  id            String   @id @default(cuid())
+  sessionId     String
+  questionId    String
+  skillSlug     String
+  promptText    String   @db.Text
+  userAnswer    String   @db.Text
+  isCorrect     Boolean?
+  explanation   String?  @db.Text
+  pointsAwarded Float    @default(0)
+  maxPoints     Float    @default(1)
+  createdAt     DateTime @default(now())
+
+  session SkillAssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
+
+model RoadmapVersion {
+  id            String   @id @default(cuid())
+  roadmapId     String
+  userId        String
+  versionNumber Int
+  inputSnapshot Json
+  gapSnapshot   Json
+  planSnapshot  Json
+  changeSummary String?  @db.Text
+  createdAt     DateTime @default(now())
+
+  roadmap CareerRoadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roadmapId, versionNumber])
+  @@index([userId, createdAt])
+}
+
+model RoadmapPhase {
+  id          String            @id @default(cuid())
+  roadmapId   String
+  phaseOrder  Int
+  phaseKey    String            // FOUNDATION | CORE_SKILLS | INTERMEDIATE | ADVANCED | PORTFOLIO | INTERVIEW_PREP | JOB_READINESS
+  title       String
+  description String            @db.Text
+  status      String            @default("NOT_STARTED") // NOT_STARTED | IN_PROGRESS | COMPLETED
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  roadmap    CareerRoadmap     @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  tasks      RoadmapTask[]
+  milestones CareerMilestone[]
+
+  @@index([roadmapId, phaseOrder])
+}
+
+model RoadmapTask {
+  id                  String    @id @default(cuid())
+  roadmapId           String
+  phaseId             String
+  userId              String
+  taskOrder           Int
+  title               String
+  description         String    @db.Text
+  skillSlug           String?
+  taskType            String    @default("STUDY") // STUDY | EXERCISE | PROJECT | QUIZ | INTERVIEW_PREP
+  status              String    @default("NOT_STARTED") // NOT_STARTED | IN_PROGRESS | BLOCKED | COMPLETED
+  estimatedHours      Float     @default(2)
+  actualHoursSpent    Float     @default(0)
+  dueDate             DateTime?
+  blockerNote         String?   @db.Text
+  userNotes           String?   @db.Text
+  completionCriteria  String?   @db.Text
+  deliverable         String?   @db.Text
+  prerequisiteTaskIds Json?
+  resources           Json?     // Array<{ title, url, isFree, provider }>
+  completedAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  roadmap CareerRoadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  phase   RoadmapPhase  @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roadmapId, phaseId, taskOrder])
+  @@index([userId, status])
+}
+
+model RoadmapProgressEvent {
+  id           String   @id @default(cuid())
+  roadmapId    String
+  userId       String
+  taskId       String?
+  eventType    String   // TASK_COMPLETED | TASK_REOPENED | TASK_BLOCKED | TIME_LOGGED | NOTE_UPDATED | VERSION_REGENERATED | ADAPTATION_APPLIED | STATUS_CHANGED
+  hoursLogged  Float?
+  details      String?  @db.Text
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  roadmap CareerRoadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roadmapId, createdAt])
+  @@index([userId, createdAt])
 }
 
 model MLExperiment {

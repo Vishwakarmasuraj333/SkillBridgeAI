@@ -51,6 +51,10 @@ export async function getCareerAnalyticsForUser(params: {
     scans,
     roadmaps,
     recentActivities,
+    skillEvidences,
+    skillAssessmentSessions,
+    roadmapTasks,
+    roadmapProgressEvents,
   ] = await Promise.all([
     prisma.resumeAnalysis.count({ where: { userId: params.userId } }),
     prisma.interviewQuestion.count({ where: { userId: params.userId } }),
@@ -152,6 +156,55 @@ export async function getCareerAnalyticsForUser(params: {
       select: { id: true, action: true, message: true, details: true, createdAt: true },
       orderBy: { createdAt: "desc" },
       take: 15,
+    }),
+    prisma.skillEvidence.findMany({
+      where: { userId: params.userId },
+      select: {
+        skillSlug: true,
+        canonicalName: true,
+        evidenceType: true,
+        proficiencyLevel: true,
+        verifiedAt: true,
+      },
+      orderBy: { verifiedAt: "asc" },
+    }),
+    prisma.skillAssessmentSession.findMany({
+      where: {
+        userId: params.userId,
+        status: "COMPLETED",
+        ...(createdAtFilter ? { completedAt: createdAtFilter } : {}),
+      },
+      select: {
+        id: true,
+        skillSlug: true,
+        assessmentMode: true,
+        scorePct: true,
+        derivedProficiency: true,
+        completedAt: true,
+      },
+      orderBy: { completedAt: "asc" },
+      take: 80,
+    }),
+    prisma.roadmapTask.findMany({
+      where: { userId: params.userId },
+      select: {
+        id: true,
+        status: true,
+        estimatedHours: true,
+        actualHoursSpent: true,
+      },
+    }),
+    prisma.roadmapProgressEvent.findMany({
+      where: {
+        userId: params.userId,
+        hoursLogged: { not: null },
+        ...(createdAtFilter ? { createdAt: createdAtFilter } : {}),
+      },
+      select: {
+        hoursLogged: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "asc" },
     }),
   ]);
 
@@ -285,6 +338,90 @@ export async function getCareerAnalyticsForUser(params: {
       assessmentTrends: analysisScoreTrend,
       interviewScoreTrend,
       skillsGapComparisons,
+    },
+    careerIntelligence: {
+      assessedSkills: skillEvidences
+        .filter((e) => e.evidenceType === "ASSESSED" || e.evidenceType === "PROJECT_VERIFIED")
+        .map((e) => ({
+          skillSlug: e.skillSlug,
+          canonicalName: e.canonicalName,
+          evidenceType: e.evidenceType,
+          proficiencyLevel: e.proficiencyLevel,
+          verifiedAt: e.verifiedAt.toISOString(),
+        })),
+      skillAssessmentTrend: skillAssessmentSessions
+        .filter((s) => s.completedAt !== null)
+        .map((s) => ({
+          id: s.id,
+          skillSlug: s.skillSlug,
+          mode: s.assessmentMode,
+          scorePct: s.scorePct ?? 0,
+          derivedProficiency: s.derivedProficiency ?? 1,
+          date: formatUtcDayKey(s.completedAt!) ?? "",
+        }))
+        .filter((x) => x.date.length === 10),
+      taskStatusDistribution: ["NOT_STARTED", "IN_PROGRESS", "BLOCKED", "COMPLETED"].map(
+        (status) => ({
+          status,
+          count: roadmapTasks.filter((t) => t.status === status).length,
+        })
+      ),
+      weeklyLearningActivity: (() => {
+        const weekBuckets = new Map<string, number>();
+        for (const ev of roadmapProgressEvents) {
+          const hrs = Number(ev.hoursLogged || 0);
+          if (hrs <= 0) continue;
+          const d = new Date(ev.createdAt);
+          const day = d.getUTCDay();
+          const monday = new Date(
+            Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((day + 6) % 7))
+          );
+          const key = formatUtcDayKey(monday);
+          if (key) weekBuckets.set(key, Number(((weekBuckets.get(key) ?? 0) + hrs).toFixed(2)));
+        }
+        return Array.from(weekBuckets.entries()).map(([weekStart, hours]) => ({
+          weekStart,
+          hours,
+        }));
+      })(),
+      beforeAfterSkills: (() => {
+        const bySkill = new Map<string, number[]>();
+        for (const sess of skillAssessmentSessions) {
+          if (sess.scorePct === null) continue;
+          const arr = bySkill.get(sess.skillSlug) ?? [];
+          arr.push(sess.scorePct);
+          bySkill.set(sess.skillSlug, arr);
+        }
+        const pairs: Array<{
+          skillSlug: string;
+          initialScore: number;
+          latestScore: number;
+          delta: number;
+          attempts: number;
+        }> = [];
+        for (const [slug, scores] of bySkill.entries()) {
+          if (scores.length >= 2) {
+            pairs.push({
+              skillSlug: slug,
+              initialScore: scores[0],
+              latestScore: scores[scores.length - 1],
+              delta: scores[scores.length - 1] - scores[0],
+              attempts: scores.length,
+            });
+          }
+        }
+        return pairs;
+      })(),
+      evidenceStateBreakdown: (() => {
+        const counts = new Map<string, number>();
+        for (const ev of skillEvidences) {
+          counts.set(ev.evidenceType, (counts.get(ev.evidenceType) ?? 0) + 1);
+        }
+        return Array.from(counts.entries()).map(([evidenceType, count]) => ({
+          evidenceType,
+          count,
+        }));
+      })(),
     },
     recentActivity: recentActivities.map((act) => ({
       id: act.id,

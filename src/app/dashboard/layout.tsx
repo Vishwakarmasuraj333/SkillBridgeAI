@@ -52,6 +52,8 @@ export default async function DashboardLayout({
     { name: "Cover Letter", href: "/dashboard/cover-letter", icon: "cover" },
     { name: "Interview Coach", href: "/dashboard/interview-coach", icon: "interview" },
     { name: "GitHub Analyzer", href: "/dashboard/github-analyzer", icon: "github" },
+    { name: "Career Profile", href: "/dashboard/career-profile", icon: "careerProfile" },
+    { name: "Skill Gap Analyzer", href: "/dashboard/skill-gap", icon: "skillGap" },
     { name: "Skill Assessment", href: "/dashboard/skill-assessment", icon: "skills" },
     { name: "Career Roadmap", href: "/dashboard/career-roadmap", icon: "roadmap" },
     { name: "ML Research Hub", href: "/dashboard/ml-insights", icon: "ml" },

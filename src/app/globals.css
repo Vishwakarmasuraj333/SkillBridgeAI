@@ -254,6 +254,37 @@ body.light-theme .sb-card-interactive:hover {
   border: 1px solid var(--border);
 }
 
+@keyframes sb-bot-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes sb-bot-head {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-2.2deg); }
+  70% { transform: rotate(2.2deg); }
+}
+
+@keyframes sb-bot-blink {
+  0%, 44%, 48%, 94%, 100% { transform: scaleY(1); }
+  46%, 96% { transform: scaleY(0.12); }
+}
+
+.sb-bot-float {
+  animation: sb-bot-float 4.2s ease-in-out infinite;
+}
+
+.sb-bot-head {
+  transform-origin: 32px 34px;
+  animation: sb-bot-head 6.5s ease-in-out infinite;
+}
+
+.sb-bot-eye {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: sb-bot-blink 5.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

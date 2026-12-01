@@ -71,6 +71,33 @@ export interface CareerAnalyticsResponse {
       createdAt: string;
     }>;
   };
+  careerIntelligence?: {
+    assessedSkills: Array<{
+      skillSlug: string;
+      canonicalName: string;
+      evidenceType: string;
+      proficiencyLevel: number;
+      verifiedAt: string;
+    }>;
+    skillAssessmentTrend: Array<{
+      id: string;
+      skillSlug: string;
+      mode: string;
+      scorePct: number;
+      derivedProficiency: number;
+      date: string;
+    }>;
+    taskStatusDistribution: Array<{ status: string; count: number }>;
+    weeklyLearningActivity: Array<{ weekStart: string; hours: number }>;
+    beforeAfterSkills: Array<{
+      skillSlug: string;
+      initialScore: number;
+      latestScore: number;
+      delta: number;
+      attempts: number;
+    }>;
+    evidenceStateBreakdown: Array<{ evidenceType: string; count: number }>;
+  };
   recentActivity: Array<{
     id: string;
     action: string;

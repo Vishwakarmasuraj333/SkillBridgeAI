@@ -502,6 +502,138 @@ export function CareerAnalyticsPanel({
           )}
         </div>
       </div>
+
+      {/* Section D: Persisted Career Intelligence & Roadmap Execution Charts */}
+      {data.careerIntelligence && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="p-5 rounded-2xl bg-card border border-border space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold">Skill Assessments & Learning Hours</h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Real persisted quiz scores and logged weekly roadmap hours (empty when unrecorded)
+                </p>
+              </div>
+              <Link
+                href="/dashboard/skill-assessment"
+                className="text-[11px] font-semibold text-primary hover:underline shrink-0"
+              >
+                Assessments →
+              </Link>
+            </div>
+
+            {data.careerIntelligence.skillAssessmentTrend.length === 0 &&
+            data.careerIntelligence.weeklyLearningActivity.length === 0 ? (
+              <div className="h-48 flex flex-col items-center justify-center text-center border border-dashed border-border rounded-xl p-4 space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  Complete a skill assessment or log roadmap task hours to visualize score trends and learning activity.
+                </p>
+                <Link
+                  href="/dashboard/skill-assessment"
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  Take First Assessment →
+                </Link>
+              </div>
+            ) : (
+              <div className="h-56 w-full" aria-label="Bar chart of skill assessment scores">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={
+                      data.careerIntelligence.skillAssessmentTrend.length > 0
+                        ? data.careerIntelligence.skillAssessmentTrend.map((s) => ({
+                            label: `${s.skillSlug} (${s.date.slice(5)})`,
+                            value: s.scorePct,
+                          }))
+                        : data.careerIntelligence.weeklyLearningActivity.map((w) => ({
+                            label: w.weekStart,
+                            value: w.hours,
+                          }))
+                    }
+                    margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
+                    <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
+                    <Bar
+                      dataKey="value"
+                      name={
+                        data.careerIntelligence.skillAssessmentTrend.length > 0
+                          ? "Score (%)"
+                          : "Logged Hours"
+                      }
+                      fill="#14b8a6"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          <div className="p-5 rounded-2xl bg-card border border-border space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold">Roadmap Task Execution & Growth</h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Persisted task status counts and repeat assessment before/after score deltas
+                </p>
+              </div>
+              <Link
+                href="/dashboard/career-roadmap"
+                className="text-[11px] font-semibold text-primary hover:underline shrink-0"
+              >
+                Roadmaps →
+              </Link>
+            </div>
+
+            {data.careerIntelligence.taskStatusDistribution.every((t) => t.count === 0) ? (
+              <div className="h-48 flex flex-col items-center justify-center text-center border border-dashed border-border rounded-xl p-4 space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  No roadmap tasks created yet. Generate a roadmap to track task completion and hours.
+                </p>
+                <Link
+                  href="/dashboard/career-roadmap"
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  Create Career Roadmap →
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="h-44 w-full" aria-label="Task status distribution bar chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.careerIntelligence.taskStatusDistribution}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
+                      <XAxis dataKey="status" tick={{ fontSize: 10 }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
+                      <Tooltip contentStyle={ANALYTICS_TOOLTIP_STYLE} />
+                      <Bar dataKey="count" name="Tasks" fill="#06b6d4" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {data.careerIntelligence.beforeAfterSkills.length > 0 && (
+                  <div className="border-t border-border pt-2 space-y-1 text-xs">
+                    <p className="font-semibold text-[11px] text-muted-foreground uppercase">
+                      Comparable Re-Assessment Progress
+                    </p>
+                    {data.careerIntelligence.beforeAfterSkills.map((item) => (
+                      <div key={item.skillSlug} className="flex justify-between">
+                        <span>{item.skillSlug} ({item.attempts} attempts)</span>
+                        <span className="font-mono font-semibold text-emerald-600">
+                          {item.initialScore}% → {item.latestScore}% ({item.delta >= 0 ? `+${item.delta}` : item.delta}%)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -39,7 +39,10 @@ node prisma/seed.mjs
 - `DOCUMENT_RETENTION_DAYS`: Document retention window in days (default `30`).
 - **OCR Note:** Scanned/image-only PDFs and images (`PNG`, `JPEG`, `WEBP`) require a configured `GEMINI_API_KEY` for AI OCR extraction; plain text (`TXT`), digital PDFs (`PDF`), and Word (`DOCX`) files also extract deterministically without OCR.
 
-## 7. Python ML Service (`ml-service/`)
+## 7. Career Intelligence & Evidence Freshness
+- `CAREER_EVIDENCE_STALE_DAYS`: Number of days before prior skill evidence is flagged `OUTDATED` for reassessment (default `180`).
+
+## 8. Python ML Service (`ml-service/`)
 - `ML_SERVICE_URL`: Default `http://127.0.0.1:8001`.
 Start the service:
 ```bash

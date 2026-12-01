@@ -17,6 +17,13 @@ import {
   validateAttachmentFile,
 } from "../src/lib/assistant/attachment-validation.ts";
 import { assistantToolSchema } from "../src/lib/assistant/tool-schema.ts";
+import {
+  buildContextualFollowUpSuggestions,
+  getAvailableProvidersFromEnv,
+  getSafePageGuide,
+  normalizeFloatingChatError,
+  resolveSelectedProviderModel,
+} from "../src/lib/assistant/floating-logic.ts";
 
 test("Missing GEMINI_API_KEY throws explicit MISSING_API_KEY error", async () => {
   const prev = process.env.GEMINI_API_KEY;
@@ -159,4 +166,68 @@ test("SkillBridge tool schema accepts allowlisted tools and rejects unknown tool
     route: "https://evil.com",
   });
   assert.equal(badRoute.success, false);
+});
+
+test("Provider availability exposes only configured credentials and rejects unconfigured models", () => {
+  const emptyProviders = getAvailableProvidersFromEnv({});
+  assert.equal(emptyProviders.length, 0);
+
+  const emptyResolve = resolveSelectedProviderModel(undefined, emptyProviders);
+  assert.equal(emptyResolve.ok, false);
+  assert.equal(emptyResolve.code, "MISSING_API_KEY");
+
+  const geminiOnly = getAvailableProvidersFromEnv({
+    GEMINI_API_KEY: "test-key-placeholder",
+    GEMINI_MODEL: "gemini-2.5-flash",
+    GEMINI_FALLBACK_MODEL: "gemini-2.5-flash-lite",
+  });
+  assert.equal(geminiOnly.length, 2);
+  assert.ok(geminiOnly.every((p) => p.provider === "gemini"));
+
+  const rejectedModel = resolveSelectedProviderModel("openai:gpt-4o-mini", geminiOnly);
+  assert.equal(rejectedModel.ok, false);
+  assert.equal(rejectedModel.code, "MODEL_UNAVAILABLE");
+
+  const withOpenAI = getAvailableProvidersFromEnv({
+    GEMINI_API_KEY: "g-key",
+    OPENAI_API_KEY: "o-key",
+    OPENAI_MODEL: "gpt-4o-mini",
+  });
+  assert.equal(withOpenAI.length, 3);
+  const resolvedOpenAI = resolveSelectedProviderModel("openai:gpt-4o-mini", withOpenAI);
+  assert.equal(resolvedOpenAI.ok, true);
+});
+
+test("Floating chat error mapping normalizes missing credentials, quotas, timeouts, and aborts", () => {
+  const missing = normalizeFloatingChatError({ code: "MISSING_API_KEY" });
+  assert.equal(missing.status, 503);
+  assert.equal(missing.retryable, false);
+
+  const invalid = normalizeFloatingChatError({ code: "INVALID_API_KEY" });
+  assert.equal(invalid.status, 401);
+  assert.equal(invalid.retryable, false);
+
+  const quota = normalizeFloatingChatError({ code: "RATE_LIMITED" });
+  assert.equal(quota.status, 429);
+  assert.equal(quota.retryable, true);
+
+  const timeout = normalizeFloatingChatError({ code: "TIMEOUT" });
+  assert.equal(timeout.status, 504);
+  assert.equal(timeout.retryable, true);
+
+  const aborted = normalizeFloatingChatError({ code: "ABORTED" });
+  assert.equal(aborted.status, 499);
+});
+
+test("Page guide and contextual follow-up suggestions derive grounded prompts safely", () => {
+  const docGuide = getSafePageGuide("/dashboard/documents?tab=1");
+  assert.equal(docGuide.route, "/dashboard/documents");
+  assert.ok(docGuide.authorizedLinks.some((l) => l.href === "/dashboard/documents"));
+
+  const followUps = buildContextualFollowUpSuggestions({
+    lastUserMessage: "Help me optimize this TypeScript SQL query",
+    lastAssistantMessage: "Use parameterized prepared statements.",
+    route: "/dashboard/career-roadmap",
+  });
+  assert.ok(followUps.length >= 2 && followUps.length <= 3);
 });

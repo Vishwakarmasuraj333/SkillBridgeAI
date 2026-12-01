@@ -7,6 +7,77 @@ import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { matchJob } from "@/lib/ai";
 import { handleAiRouteError } from "@/lib/ai-route-error";
+import { normalizeSkillName } from "@/lib/career/skill-catalog";
+
+export async function GET(req: Request) {
+  const user = await getAuthenticatedUser(req);
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const [analyses, evidences] = await Promise.all([
+    prisma.resumeAnalysis.findMany({
+      where: { userId: user.id, type: "JOB_MATCH" },
+      include: {
+        resume: { select: { id: true, title: true, fileName: true } },
+        jobDescription: { select: { id: true, title: true, company: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 15,
+    }),
+    prisma.skillEvidence.findMany({
+      where: { userId: user.id },
+      select: {
+        skillSlug: true,
+        canonicalName: true,
+        evidenceType: true,
+        proficiencyLevel: true,
+      },
+    }),
+  ]);
+
+  const evBySlug = new Map<string, { evidenceType: string; proficiencyLevel: number }>();
+  for (const e of evidences) {
+    const prev = evBySlug.get(e.skillSlug);
+    if (!prev || e.proficiencyLevel > prev.proficiencyLevel) {
+      evBySlug.set(e.skillSlug, {
+        evidenceType: e.evidenceType,
+        proficiencyLevel: e.proficiencyLevel,
+      });
+    }
+  }
+
+  const comparisons = analyses.map((a) => {
+    const matching = Array.isArray(a.matchingSkills) ? a.matchingSkills.map(String) : [];
+    const missing = Array.isArray(a.missingSkills) ? a.missingSkills.map(String) : [];
+    const recommended = Array.isArray(a.recommendedKeywords)
+      ? a.recommendedKeywords.map(String)
+      : [];
+
+    const assessedMatches = matching.filter((s) => {
+      const slug = normalizeSkillName(s).slug;
+      const ev = evBySlug.get(slug);
+      return ev && (ev.evidenceType === "ASSESSED" || ev.evidenceType === "PROJECT_VERIFIED" || ev.evidenceType === "GITHUB_VERIFIED");
+    });
+
+    return {
+      id: a.id,
+      jobTitle: a.jobDescription?.title || "Target Job Description",
+      company: a.jobDescription?.company || null,
+      resumeTitle: a.resume?.fileName || a.resume?.title || "Uploaded Resume",
+      heuristicMatchPercentage: a.matchPercentage ?? a.score ?? 0,
+      matchingSkills: matching,
+      missingSkills: missing,
+      preferredOrRecommendedKeywords: recommended,
+      evidenceBackedMatchedCount: assessedMatches.length,
+      disclaimer:
+        "Heuristic keyword/skill overlap indicator only — NOT a probability of being hired or receiving recruiter responses.",
+      createdAt: a.createdAt,
+    };
+  });
+
+  return NextResponse.json({ comparisons });
+}
 
 const matchSchema = z.object({
   resumeId: z.string().trim().min(1, "Resume ID is required."),

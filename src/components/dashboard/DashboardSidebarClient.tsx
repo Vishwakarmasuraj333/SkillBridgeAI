@@ -32,6 +32,8 @@ import {
   MessageSquareText,
   ShieldCheck,
   FileSearch,
+  UserCheck,
+  Target,
 } from "lucide-react";
 import LogoutConfirmModal from "./LogoutConfirmModal";
 import { SkillBridgeLogo, SkillBridgeMark } from "@/components/brand/SkillBridgeLogo";
@@ -60,6 +62,8 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   cover: FileCode,
   interview: GraduationCap,
   github: GitBranch,
+  careerProfile: UserCheck,
+  skillGap: Target,
   skills: Award,
   roadmap: Compass,
   ml: FlaskConical,

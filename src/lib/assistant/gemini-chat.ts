@@ -128,6 +128,7 @@ export async function* streamAssistantChat(params: {
   systemInstruction: string;
   history: ChatTurnMessage[];
   userPrompt: string;
+  preferredModel?: string;
   signal?: AbortSignal;
   maxOutputTokens?: number;
   timeoutMs?: number;
@@ -156,6 +157,9 @@ export async function* streamAssistantChat(params: {
   }
 
   const config = getGeminiChatConfig();
+  const modelsToTry = params.preferredModel
+    ? Array.from(new Set([params.preferredModel, ...config.candidateModels]))
+    : config.candidateModels;
   const ai =
     params.clientOverride ??
     new GoogleGenAI({
@@ -178,8 +182,8 @@ export async function* streamAssistantChat(params: {
 
   let lastError: AssistantProviderError | null = null;
 
-  for (let i = 0; i < config.candidateModels.length; i++) {
-    const modelName = config.candidateModels[i];
+  for (let i = 0; i < modelsToTry.length; i++) {
+    const modelName = modelsToTry[i];
     if (params.signal?.aborted) {
       throw new AssistantProviderError("Generation stopped by user.", "ABORTED", 499, false);
     }
