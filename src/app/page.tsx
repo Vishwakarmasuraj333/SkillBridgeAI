@@ -198,8 +198,8 @@ export default function HomePage() {
                     desc: "Edit structured resumes, export clean A4 PDFs, practice mock interviews, and track milestones.",
                   },
                 ].map((item) => (
-                  <div key={item.step} className="p-6 rounded-2xl bg-card border border-border transition-colors duration-200 hover:border-primary/35">
-                    <span className="inline-block font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-primary/10 text-primary mb-4">
+                  <div key={item.step} className="p-6 rounded-2xl bg-card border border-border sb-card-interactive group">
+                    <span className="inline-block font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-primary/10 text-primary mb-4 transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                       STEP {item.step}
                     </span>
                     <h3 className="text-base font-bold mb-2">{item.title}</h3>
@@ -214,7 +214,7 @@ export default function HomePage() {
         {/* Comparison & Security */}
         <section className="py-20 border-t border-border bg-card/40">
           <div className="container mx-auto max-w-7xl px-4 sm:px-6 grid lg:grid-cols-2 gap-10 items-start">
-            <div className="p-8 rounded-2xl bg-card border border-border space-y-5">
+            <div className="p-8 rounded-2xl bg-card border border-border sb-card-interactive space-y-5">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
                 <ShieldCheck className="h-4 w-4" />
                 <span>Privacy &amp; Security Architecture</span>
@@ -237,12 +237,12 @@ export default function HomePage() {
                 href="/security"
                 className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
               >
-                <Lock className="h-4 w-4" />
+                <Lock className="h-4 w-4 transition-transform duration-150 group-hover:scale-110" />
                 <span>Read Security Practices</span>
               </Link>
             </div>
 
-            <div className="p-8 rounded-2xl bg-card border border-border space-y-5">
+            <div className="p-8 rounded-2xl bg-card border border-border sb-card-interactive space-y-5">
               <h2 className="text-2xl font-bold">Why SkillBridge AI 2.0 Stands Apart</h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm border-collapse">
@@ -254,22 +254,22 @@ export default function HomePage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border text-xs sm:text-sm">
-                    <tr>
+                    <tr className="hover:bg-primary/5 transition-colors">
                       <td className="py-3 pr-4 font-medium">ATS Scoring</td>
                       <td className="py-3 px-3 text-muted-foreground">Opaque single number</td>
                       <td className="py-3 pl-3 font-semibold">Deterministic rubric + AI review</td>
                     </tr>
-                    <tr>
+                    <tr className="hover:bg-primary/5 transition-colors">
                       <td className="py-3 pr-4 font-medium">GitHub Portfolio</td>
                       <td className="py-3 px-3 text-muted-foreground">Not supported</td>
                       <td className="py-3 pl-3 font-semibold">File-evidence + secret scanning</td>
                     </tr>
-                    <tr>
+                    <tr className="hover:bg-primary/5 transition-colors">
                       <td className="py-3 pr-4 font-medium">Job Fraud Screening</td>
                       <td className="py-3 px-3 text-muted-foreground">None</td>
                       <td className="py-3 pl-3 font-semibold">Scikit-learn classifier + FastAPI</td>
                     </tr>
-                    <tr>
+                    <tr className="hover:bg-primary/5 transition-colors">
                       <td className="py-3 pr-4 font-medium">Missing Credentials</td>
                       <td className="py-3 px-3 text-muted-foreground">Fake mock data</td>
                       <td className="py-3 pl-3 font-semibold">Explicit unconfigured state</td>

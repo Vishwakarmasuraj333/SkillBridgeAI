@@ -11,9 +11,9 @@
 | --- | --- | :---: | --- |
 | TypeScript Strict Check | `npx tsc --noEmit` | `0` | **0 errors** across the workspace |
 | Full-Repo ESLint | `npm run lint` | `0` | **0 errors, 0 warnings** |
-| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **17 passed, 0 failed, 0 skipped** in `612.5388ms` (uses mocked AI stream for assistant transport unit test) |
-| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe ml-service -v` | `0` | **5 passed, 0 failed** in `4.09s` (1 FastAPI TestClient httpx deprecation warning) |
-| Full Production Build | `npm run build` (`prisma generate && next build`) | `0` | Prisma Client `v6.19.3` generated (`250ms`); Turbopack compiled in `25.6s`, TS finished in `15.7s`, 33/33 static/SSG pages + all dynamic/API routes |
+| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **18 passed, 0 failed, 0 skipped** in `1059.0448ms` (uses mocked AI stream for assistant transport unit test) |
+| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe ml-service -v` | `0` | **5 passed, 0 failed** in `4.08s` (1 FastAPI TestClient httpx deprecation warning) |
+| Full Production Build | `npm run build` (`prisma generate && next build`) | `0` | Prisma Client `v6.19.3` generated (`229ms`); Turbopack compiled in `21.7s`, TS finished in `15.5s`, 33/33 static/SSG pages + Proxy middleware + all dynamic/API routes |
 | Dependency Security Audit | `npm audit --audit-level=high` | Non-zero | **24 vulnerabilities** (`9 moderate`, `14 high`, `1 critical`) reported in lockfile dependencies (tracked in CI & security review; major upgrades withheld to avoid unrequested breaking changes) |
 
 ---
@@ -24,8 +24,12 @@ Verified against live Next.js (`http://localhost:3000`), XAMPP MariaDB (`skillbr
 
 1. **System Health (`/api/health`)**: `ok: true`, `webApp: "online"`, `database: "connected"` (`10ms`), `aiGemini.configured: true`, `googleOAuth.configured: true`, `githubApi.configured: true` (`tokenConfigured: false`), `mlService: "online"` (`5ms`).
 2. **Google OAuth PKCE Initiation (`GET /api/auth/google`)**: Returns `307` redirect to `accounts.google.com` with `code_challenge_method=S256` and `redirect_uri=http://localhost:3000/api/auth/google/callback`. *(Full interactive Google account callback sign-in requires configuring the Authorised Redirect URI and Consent Screen Test Users in Google Cloud Console and completing consent in a live browser.)*
-3. **Cross-User Isolation & Security (`node tests/live-isolation.mjs`)**: Passed (`exit code 0`) — verified cross-user read/update/delete rejection (`404`/`403`) on resumes, CRM applications, and chat conversations, zero-data analytics consistency, and invalid upload rejection (`400`).
-4. **Full 11-Journey Live E2E Suite (`node tests/live-e2e-full.mjs`)**: **Passed `11/11` (`exit code 0`)**:
+3. **Route Protection & Full Dashboard Coverage**:
+   - Unauthenticated requests to `/dashboard`, `/dashboard/resume-upload`, `/dashboard/assistant`, and `/dashboard/admin` return HTTP `307` redirecting to `/login` (`src/proxy.ts` + `DashboardLayout`).
+   - Unauthenticated requests to private APIs return HTTP `401 Unauthorized`.
+   - Authenticated sweep across all **24 `/dashboard/*` page routes** returned HTTP `200` (0 `404` errors).
+4. **Cross-User Isolation & Security (`node tests/live-isolation.mjs`)**: Passed (`exit code 0`) — verified cross-user read/update/delete rejection (`404`/`403`) on resumes, CRM applications, and chat conversations, zero-data analytics consistency, and invalid upload rejection (`400`).
+5. **Full 11-Journey Live E2E Suite (`node tests/live-e2e-full.mjs`)**: **Passed `11/11` (`exit code 0`)**:
    - Journey 1: Temporary user registration, `/dashboard` (`200`), and `/api/dashboard/stats?range=30` (`200`, includes `charts.applicationsOverTime`)
    - Journey 2: Gemini Career Copilot conversation creation + live SSE stream (`event: done`)
    - Journey 3: Reload persisted conversation & verify saved messages (`GET /api/assistant/conversations/[id]`)

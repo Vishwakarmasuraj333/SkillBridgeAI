@@ -217,10 +217,31 @@ body {
     box-shadow 220ms ease;
 }
 .sb-card-interactive:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
-  background-color: color-mix(in srgb, var(--card) 94%, var(--primary) 6%);
-  box-shadow: 0 14px 32px -18px rgba(0, 0, 0, 0.55);
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--primary) 48%, var(--border));
+  background-color: color-mix(in srgb, var(--card) 93%, var(--primary) 7%);
+  box-shadow: 0 14px 32px -16px color-mix(in srgb, var(--primary) 26%, rgba(0, 0, 0, 0.45));
+}
+
+:root.light-theme .sb-card-interactive:hover,
+body.light-theme .sb-card-interactive:hover {
+  box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--primary) 22%, rgba(16, 40, 28, 0.14));
+}
+
+@keyframes sb-beam-slide {
+  0%, 100% {
+    transform: translateX(-25%) scaleX(0.92);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateX(25%) scaleX(1.08);
+    opacity: 0.85;
+  }
+}
+
+.sb-horizon-beam {
+  animation: sb-beam-slide 11s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .glow-primary {

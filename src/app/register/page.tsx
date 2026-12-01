@@ -1,16 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, AlertCircle, Loader2 } from "lucide-react";
 import { SkillBridgeLogo } from "@/components/brand/SkillBridgeLogo";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { AmbientHeroBackground } from "@/components/ui/AmbientHeroBackground";
 import { ThemeToggleButton } from "@/components/theme/ThemeToggleButton";
+import { resolveSafeRedirect } from "@/lib/safe-redirect";
 
-export default function Register() {
+function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const safeRedirect = resolveSafeRedirect(searchParams.get("redirect"), "/dashboard");
+  const googleHref =
+    safeRedirect !== "/dashboard"
+      ? `/api/auth/google?redirect=${encodeURIComponent(safeRedirect)}`
+      : "/api/auth/google";
+  const loginHref =
+    safeRedirect !== "/dashboard"
+      ? `/login?redirect=${encodeURIComponent(safeRedirect)}`
+      : "/login";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -47,7 +58,7 @@ export default function Register() {
         throw new Error(data.error || "Registration failed.");
       }
       router.refresh();
-      router.push("/dashboard");
+      router.push(safeRedirect);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {
@@ -72,7 +83,7 @@ export default function Register() {
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Or{" "}
             <Link
-              href="/login"
+              href={loginHref}
               className="font-semibold text-primary hover:underline"
             >
               sign in to your existing account
@@ -82,7 +93,7 @@ export default function Register() {
 
         <div className="bg-card border border-border p-8 rounded-2xl shadow-xl space-y-6">
           <a
-            href="/api/auth/google"
+            href={googleHref}
             className="w-full inline-flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-border bg-secondary/50 hover:bg-secondary text-sm font-semibold text-foreground transition-all"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -222,5 +233,13 @@ export default function Register() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function Register() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <RegisterForm />
+    </Suspense>
   );
 }

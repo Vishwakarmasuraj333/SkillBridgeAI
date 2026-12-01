@@ -5,6 +5,7 @@ import { buildInterviewGeneratorPrompt } from "../src/lib/prompts/career-prompts
 import { normalizeResumeData } from "../src/lib/resume-normalizer.ts";
 import { fetchMlService } from "../src/lib/ml-client.ts";
 import { escapeHtml } from "../src/lib/security/html-escape.ts";
+import { resolveSafeRedirect } from "../src/lib/safe-redirect.ts";
 import {
   buildAnalysisScoreSeries,
   buildApplicationsOverTimeSeries,
@@ -124,4 +125,13 @@ test("Analytics summary helpers enforce UTC ranges, filter out-of-window/invalid
     calculateRoadmapCompletion([{ isCompleted: true }, { isCompleted: false }, { isCompleted: true }]),
     { completed: 2, total: 3, percentage: 67 }
   );
+});
+
+test("resolveSafeRedirect prevents external/protocol-relative open redirects and preserves safe local routes", () => {
+  assert.equal(resolveSafeRedirect(null), "/dashboard");
+  assert.equal(resolveSafeRedirect("https://evil.com/phish"), "/dashboard");
+  assert.equal(resolveSafeRedirect("//evil.com/phish"), "/dashboard");
+  assert.equal(resolveSafeRedirect("/\\evil.com"), "/dashboard");
+  assert.equal(resolveSafeRedirect("resume-upload"), "/dashboard/resume-upload");
+  assert.equal(resolveSafeRedirect("/dashboard/assistant?tab=1"), "/dashboard/assistant?tab=1");
 });

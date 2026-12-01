@@ -8,6 +8,7 @@ import { SkillBridgeLogo } from "@/components/brand/SkillBridgeLogo";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { AmbientHeroBackground } from "@/components/ui/AmbientHeroBackground";
 import { ThemeToggleButton } from "@/components/theme/ThemeToggleButton";
+import { resolveSafeRedirect } from "@/lib/safe-redirect";
 
 const OAUTH_MESSAGES: Record<string, string> = {
   google_unconfigured:
@@ -52,11 +53,7 @@ function LoginForm() {
         throw new Error(data.error || "Invalid credentials.");
       }
       router.refresh();
-      router.push(
-        redirectTarget === "resume-upload"
-          ? "/dashboard/resume-upload"
-          : "/dashboard",
-      );
+      router.push(resolveSafeRedirect(redirectTarget, "/dashboard"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
     } finally {
@@ -64,13 +61,15 @@ function LoginForm() {
     }
   };
 
-  const googleHref = redirectTarget
-    ? `/api/auth/google?redirect=${encodeURIComponent(
-        redirectTarget.startsWith("/")
-          ? redirectTarget
-          : `/dashboard/${redirectTarget}`,
-      )}`
-    : "/api/auth/google";
+  const safeRedirect = resolveSafeRedirect(redirectTarget, "/dashboard");
+  const googleHref =
+    safeRedirect !== "/dashboard"
+      ? `/api/auth/google?redirect=${encodeURIComponent(safeRedirect)}`
+      : "/api/auth/google";
+  const registerHref =
+    safeRedirect !== "/dashboard"
+      ? `/register?redirect=${encodeURIComponent(safeRedirect)}`
+      : "/register";
 
   return (
     <div className="relative flex min-h-screen bg-background items-center justify-center px-4 py-12 sm:px-6 lg:px-8 overflow-hidden">
@@ -89,7 +88,7 @@ function LoginForm() {
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Or{" "}
             <Link
-              href="/register"
+              href={registerHref}
               className="font-semibold text-primary hover:underline"
             >
               create a new SkillBridge AI account

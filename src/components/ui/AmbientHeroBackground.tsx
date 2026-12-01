@@ -269,6 +269,15 @@ export function AmbientHeroBackground() {
         }}
       />
 
+      {/* Animated emerald horizon accent line */}
+      <div
+        className="sb-horizon-beam absolute top-28 left-1/2 -translate-x-1/2 h-px w-[34rem] max-w-[90vw]"
+        style={{
+          background:
+            "linear-gradient(90deg, transparent, var(--primary), transparent)",
+        }}
+      />
+
       {/* Ambient forest-green & emerald radial light fields */}
       <div
         className={`sb-ambient-orb-a absolute -top-32 left-1/2 -translate-x-1/2 h-[28rem] w-[48rem] max-w-[120vw] rounded-full blur-3xl ${
