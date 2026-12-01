@@ -35,6 +35,8 @@ model User {
   accounts               Account[]
   passwordResetTokens    PasswordResetToken[]
   repositoryScans        RepositoryScan[]
+  githubSnapshots        GitHubRepositorySnapshot[]
+  githubScanJobs         RepositoryScanJob[]
   careerRoadmaps         CareerRoadmap[]
   notifications          Notification[]
   usageRecords           UsageRecord[]
@@ -283,52 +285,134 @@ model Payment {
   @@index([razorpayOrderId])
 }
 
+model GitHubRepositorySnapshot {
+  id              String           @id @default(cuid())
+  userId          String
+  githubId        Int?
+  owner           String
+  repo            String
+  fullName        String
+  repoUrl         String
+  description     String?          @db.Text
+  defaultBranch   String           @default("main")
+  visibility      String           @default("public")
+  isPrivate       Boolean          @default(false)
+  isFork          Boolean          @default(false)
+  isArchived      Boolean          @default(false)
+  primaryLanguage String?
+  languages       Json?
+  sizeKb          Int?
+  stars           Int              @default(0)
+  forks           Int              @default(0)
+  openIssues      Int?
+  license         String?
+  topics          Json?
+  repoCreatedAt   DateTime?
+  repoUpdatedAt   DateTime?
+  pushedAt        DateTime?
+  lastFetchedAt   DateTime         @default(now())
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scans RepositoryScan[]
+
+  @@unique([userId, owner, repo])
+  @@index([userId, repoUpdatedAt])
+}
+
+model RepositoryScanJob {
+  id              String           @id @default(cuid())
+  userId          String
+  targetUsername  String
+  status          String           @default("QUEUED") // QUEUED | RUNNING | COMPLETED | PARTIAL | CANCELLED | FAILED
+  totalRepos      Int              @default(0)
+  queuedCount     Int              @default(0)
+  runningCount    Int              @default(0)
+  completedCount  Int              @default(0)
+  failedCount     Int              @default(0)
+  skippedCount    Int              @default(0)
+  concurrency     Int              @default(2)
+  cancelRequested Boolean          @default(false)
+  items           Json?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  errorMessage    String?          @db.Text
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scans RepositoryScan[]
+
+  @@index([userId, createdAt])
+}
+
 model RepositoryScan {
-  id                 String              @id @default(cuid())
+  id                 String                    @id @default(cuid())
   userId             String
+  repositoryId       String?
+  jobId              String?
   owner              String
   repo               String
   repoUrl            String
-  defaultBranch      String              @default("main")
-  visibility         String              @default("public")
+  defaultBranch      String                    @default("main")
+  visibility         String                    @default("public")
   primaryLanguage    String?
   languages          Json?
-  stars              Int                 @default(0)
-  forks              Int                 @default(0)
-  openIssues         Int                 @default(0)
+  stars              Int                       @default(0)
+  forks              Int                       @default(0)
+  openIssues         Int                       @default(0)
   license            String?
-  status             String              @default("COMPLETED") // QUEUED, RUNNING, COMPLETED, FAILED
-  overallScore       Int                 @default(0)
+  status             String                    @default("COMPLETED") // QUEUED, RUNNING, COMPLETED, FAILED, SKIPPED, UNAVAILABLE, CANCELLED
+  rubricVersion      String                    @default("2.0.0")
+  scanScope          String                    @default("FULL")
+  overallScore       Int                       @default(0)
   categoryScores     Json?
-  summary            String?             @db.LongText
-  architectureNotes  String?             @db.LongText
+  methodology        Json?
+  commitActivity     Json?
+  testExecution      Json?
+  summary            String?                   @db.LongText
+  architectureNotes  String?                   @db.LongText
   skillEvidence      Json?
   interviewQuestions Json?
   readmeReview       Json?
   codebaseMetrics    Json?
   aiModel            String?
-  errorMessage       String?             @db.Text
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
+  aiStatus           String                    @default("UNAVAILABLE")
+  durationMs         Int?
+  scannedAt          DateTime                  @default(now())
+  errorMessage       String?                   @db.Text
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
 
-  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  findings RepositoryFinding[]
+  user       User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository GitHubRepositorySnapshot? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  job        RepositoryScanJob?        @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  findings   RepositoryFinding[]
 
   @@index([userId, createdAt])
   @@index([owner, repo])
+  @@index([repositoryId, createdAt])
+  @@index([jobId])
 }
 
 model RepositoryFinding {
-  id          String   @id @default(cuid())
-  scanId      String
-  category    String // SECURITY, ENGINEERING, DOCUMENTATION, DEPENDENCIES, TESTING
-  severity    String // CRITICAL, WARNING, INFO, POSITIVE
-  title       String
-  description String   @db.Text
-  filePath    String?
-  lineNumber  Int?
-  remediation String?  @db.Text
-  createdAt   DateTime @default(now())
+  id              String    @id @default(cuid())
+  scanId          String
+  category        String // SECURITY, ENGINEERING, DOCUMENTATION, DEPENDENCIES, TESTING
+  severity        String // CRITICAL, HIGH, MEDIUM, LOW, INFO, POSITIVE (legacy WARNING supported)
+  source          String    @default("DETERMINISTIC") // DETERMINISTIC, GITHUB_API, TEST_EXECUTION, AI_SUMMARY, HUMAN_REVIEW
+  confidence      String    @default("HIGH") // HIGH, MEDIUM, LOW
+  reviewStatus    String    @default("OPEN") // OPEN, CONFIRMED, FALSE_POSITIVE, RESOLVED
+  reviewedAt      DateTime?
+  reviewNote      String?   @db.Text
+  title           String
+  description     String    @db.Text
+  filePath        String?
+  lineNumber      Int?
+  redactedExcerpt String?   @db.Text
+  remediation     String?   @db.Text
+  createdAt       DateTime  @default(now())
 
   scan RepositoryScan @relation(fields: [scanId], references: [id], onDelete: Cascade)
 

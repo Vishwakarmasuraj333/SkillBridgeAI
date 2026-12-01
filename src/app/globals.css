@@ -299,3 +299,15 @@ body.light-theme .sb-card-interactive:hover {
     transform: none !important;
   }
 }
+
+@media print {
+  aside,
+  header,
+  nav {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+}

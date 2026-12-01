@@ -6,10 +6,18 @@ import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { analyzeGitHubRepository } from "@/lib/github/analyzer";
+import { parseGitHubRepoUrl } from "@/lib/github/url-parser";
+import {
+  findFreshCachedScan,
+  persistCompletedScan,
+  persistFailedScan,
+} from "@/lib/github/persistence";
+import { GitHubApiError } from "@/lib/github/client";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 const scanSchema = z.object({
   repoUrl: z.string().trim().min(3, "Repository URL is required."),
+  forceRescan: z.boolean().optional().default(false),
 });
 
 export async function GET(req: Request) {
@@ -42,13 +50,19 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  let parsedOwner = "";
+  let parsedRepo = "";
+  let canonicalUrl = "";
+  let userId = "";
+
   try {
     const user = await getAuthenticatedUser(req);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    userId = user.id;
 
-    const rate = checkRateLimit(`github-scan:${user.id}`, 12, 60 * 60 * 1000);
+    const rate = checkRateLimit(`github-scan:${user.id}`, 24, 60 * 60 * 1000);
     if (!rate.allowed) {
       return NextResponse.json(
         { error: "GitHub scan rate limit reached. Please try again later." },
@@ -65,47 +79,25 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await analyzeGitHubRepository(parsed.data.repoUrl);
+    const urlInfo = parseGitHubRepoUrl(parsed.data.repoUrl);
+    parsedOwner = urlInfo.owner;
+    parsedRepo = urlInfo.repo;
+    canonicalUrl = urlInfo.canonicalUrl;
 
-    const savedScan = await prisma.repositoryScan.create({
-      data: {
-        userId: user.id,
-        owner: result.owner,
-        repo: result.repo,
-        repoUrl: result.repoUrl,
-        defaultBranch: result.defaultBranch,
-        visibility: result.visibility,
-        primaryLanguage: result.primaryLanguage,
-        languages: result.languages,
-        stars: result.stars,
-        forks: result.forks,
-        openIssues: result.openIssues,
-        license: result.license,
-        status: "COMPLETED",
-        overallScore: result.overallScore,
-        categoryScores: result.categoryScores,
-        summary: result.summary,
-        architectureNotes: result.architectureNotes,
-        skillEvidence: result.skillEvidence,
-        interviewQuestions: result.interviewQuestions,
-        readmeReview: result.readmeReview,
-        codebaseMetrics: result.codebaseMetrics,
-        aiModel: result.aiModel,
-        findings: {
-          create: result.findings.map((f) => ({
-            category: f.category,
-            severity: f.severity,
-            title: f.title,
-            description: f.description,
-            filePath: f.filePath ?? null,
-            lineNumber: f.lineNumber ?? null,
-            remediation: f.remediation ?? null,
-          })),
-        },
-      },
-      include: {
-        findings: true,
-      },
+    if (!parsed.data.forceRescan) {
+      const cached = await findFreshCachedScan(user.id, parsedOwner, parsedRepo);
+      if (cached) {
+        return NextResponse.json(
+          { success: true, scan: cached, cached: true },
+          { status: 200 }
+        );
+      }
+    }
+
+    const result = await analyzeGitHubRepository(canonicalUrl);
+    const savedScan = await persistCompletedScan({
+      userId: user.id,
+      result,
     });
 
     await prisma.activityLog.create({
@@ -113,19 +105,41 @@ export async function POST(req: Request) {
         userId: user.id,
         action: "GITHUB_SCAN",
         message: `Analyzed GitHub repository ${result.owner}/${result.repo}`,
-        details: `Overall rubric score: ${result.overallScore}/100 with ${result.findings.length} finding(s).`,
+        details: `Overall rubric score: ${result.overallScore}/100 with ${result.findings.length} finding(s) (rubric v${result.rubricVersion}).`,
       },
     });
 
-    return NextResponse.json({ success: true, scan: savedScan }, { status: 201 });
+    return NextResponse.json(
+      { success: true, scan: savedScan, cached: false },
+      { status: 201 }
+    );
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to analyze GitHub repository.";
-    const status = message.includes("rate limit")
-      ? 429
-      : message.includes("not found") || message.includes("Invalid") || message.includes("HTTPS")
-      ? 400
-      : 500;
+
+    if (userId && parsedOwner && parsedRepo && canonicalUrl) {
+      await persistFailedScan({
+        userId,
+        owner: parsedOwner,
+        repo: parsedRepo,
+        repoUrl: canonicalUrl,
+        errorMessage: message,
+        status: "FAILED",
+      }).catch(() => null);
+    }
+
+    const status =
+      error instanceof GitHubApiError
+        ? error.rateLimited
+          ? 429
+          : error.status === 404
+          ? 400
+          : error.status
+        : message.includes("rate limit")
+        ? 429
+        : message.includes("not found") || message.includes("Invalid") || message.includes("HTTPS")
+        ? 400
+        : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }

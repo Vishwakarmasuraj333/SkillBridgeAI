@@ -5,16 +5,23 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { analyzeGitHubRepository } from "@/lib/github/analyzer";
+import { persistCompletedScan, persistFailedScan } from "@/lib/github/persistence";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let userId = "";
+  let prevOwner = "";
+  let prevRepo = "";
+  let prevUrl = "";
+
   try {
     const user = await getAuthenticatedUser(req);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    userId = user.id;
 
     const { id } = await params;
     const previous = await prisma.repositoryScan.findFirst({
@@ -24,51 +31,38 @@ export async function POST(
     if (!previous) {
       return NextResponse.json({ error: "Repository scan not found." }, { status: 404 });
     }
+    prevOwner = previous.owner;
+    prevRepo = previous.repo;
+    prevUrl = previous.repoUrl;
 
     const result = await analyzeGitHubRepository(previous.repoUrl);
+    const newScan = await persistCompletedScan({
+      userId: user.id,
+      result,
+    });
 
-    const newScan = await prisma.repositoryScan.create({
+    await prisma.activityLog.create({
       data: {
         userId: user.id,
-        owner: result.owner,
-        repo: result.repo,
-        repoUrl: result.repoUrl,
-        defaultBranch: result.defaultBranch,
-        visibility: result.visibility,
-        primaryLanguage: result.primaryLanguage,
-        languages: result.languages,
-        stars: result.stars,
-        forks: result.forks,
-        openIssues: result.openIssues,
-        license: result.license,
-        status: "COMPLETED",
-        overallScore: result.overallScore,
-        categoryScores: result.categoryScores,
-        summary: result.summary,
-        architectureNotes: result.architectureNotes,
-        skillEvidence: result.skillEvidence,
-        interviewQuestions: result.interviewQuestions,
-        readmeReview: result.readmeReview,
-        codebaseMetrics: result.codebaseMetrics,
-        aiModel: result.aiModel,
-        findings: {
-          create: result.findings.map((f) => ({
-            category: f.category,
-            severity: f.severity,
-            title: f.title,
-            description: f.description,
-            filePath: f.filePath ?? null,
-            lineNumber: f.lineNumber ?? null,
-            remediation: f.remediation ?? null,
-          })),
-        },
+        action: "GITHUB_RESCAN",
+        message: `Re-scanned GitHub repository ${result.owner}/${result.repo}`,
+        details: `Overall rubric score: ${result.overallScore}/100 (rubric v${result.rubricVersion}).`,
       },
-      include: { findings: true },
     });
 
     return NextResponse.json({ success: true, scan: newScan });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to re-scan repository.";
+    if (userId && prevOwner && prevRepo && prevUrl) {
+      await persistFailedScan({
+        userId,
+        owner: prevOwner,
+        repo: prevRepo,
+        repoUrl: prevUrl,
+        errorMessage: message,
+        status: "FAILED",
+      }).catch(() => null);
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
