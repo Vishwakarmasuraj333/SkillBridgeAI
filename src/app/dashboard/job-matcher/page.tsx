@@ -42,7 +42,9 @@ type ApplicationStatus =
   | "ASSESSMENT"
   | "INTERVIEW"
   | "OFFER"
-  | "REJECTED";
+  | "HIRED"
+  | "REJECTED"
+  | "WITHDRAWN";
 
 interface JobApplication {
   id: string;
@@ -67,7 +69,9 @@ const STATUS_OPTIONS: ApplicationStatus[] = [
   "ASSESSMENT",
   "INTERVIEW",
   "OFFER",
+  "HIRED",
   "REJECTED",
+  "WITHDRAWN",
 ];
 
 export default function JobMatcherPage() {

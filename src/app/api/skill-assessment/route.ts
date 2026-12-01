@@ -4,57 +4,10 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-
-const ROLE_SKILL_BENCHMARKS: Record<string, string[]> = {
-  "Full Stack Software Developer": [
-    "TypeScript",
-    "React",
-    "Next.js",
-    "Node.js",
-    "SQL",
-    "Prisma",
-    "REST APIs",
-    "Git",
-    "Docker",
-    "Automated Testing",
-  ],
-  "Backend & API Engineer": [
-    "Python",
-    "Node.js",
-    "SQL",
-    "PostgreSQL",
-    "MySQL",
-    "Docker",
-    "CI/CD",
-    "Authentication",
-    "Unit Testing",
-    "System Design",
-  ],
-  "ML / Data Science Engineer": [
-    "Python",
-    "Pandas",
-    "NumPy",
-    "Scikit-learn",
-    "SQL",
-    "FastAPI",
-    "Model Evaluation",
-    "Feature Engineering",
-    "Git",
-    "Docker",
-  ],
-  "Frontend React Engineer": [
-    "TypeScript",
-    "React",
-    "Next.js",
-    "Tailwind CSS",
-    "Accessibility",
-    "HTML5",
-    "CSS3",
-    "State Management",
-    "Testing",
-    "Git",
-  ],
-};
+import {
+  AVAILABLE_BENCHMARK_ROLES,
+  getBenchmarkSkillsForRole,
+} from "@/lib/analytics/benchmarks";
 
 export async function GET(req: Request) {
   const user = await getAuthenticatedUser(req);
@@ -88,8 +41,7 @@ export async function GET(req: Request) {
   ]);
 
   const combinedResumeText = resumes.map((r) => r.text.toLowerCase()).join("\n");
-  const benchmarkSkills =
-    ROLE_SKILL_BENCHMARKS[role] || ROLE_SKILL_BENCHMARKS["Full Stack Software Developer"];
+  const benchmarkSkills = getBenchmarkSkillsForRole(role);
 
   const evidenceList = benchmarkSkills.map((skill) => {
     const lowerSkill = skill.toLowerCase();
@@ -128,7 +80,7 @@ export async function GET(req: Request) {
 
   return NextResponse.json({
     role,
-    availableRoles: Object.keys(ROLE_SKILL_BENCHMARKS),
+    availableRoles: AVAILABLE_BENCHMARK_ROLES,
     coveragePercentage,
     verifiedCount,
     totalBenchmarkSkills: benchmarkSkills.length,

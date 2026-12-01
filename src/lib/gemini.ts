@@ -1,6 +1,15 @@
 import { GoogleGenAI } from "@google/genai";
 
 const GEMINI_TIMEOUT_MS = 35000;
+const HEALTH_CACHE_TTL_MS = 60_000;
+
+interface HealthCacheEntry {
+  model: string;
+  expiresAt: number;
+}
+
+let cachedHealthModel: HealthCacheEntry | null = null;
+let pendingHealthProbe: Promise<string> | null = null;
 
 function getCandidateModels(): string[] {
   const configured = process.env.GEMINI_MODEL?.trim();
@@ -12,38 +21,139 @@ function getCandidateModels(): string[] {
   return Array.from(new Set(candidates));
 }
 
+export type GeminiErrorCategory =
+  | "invalid_credentials"
+  | "hard_quota_exhausted"
+  | "rate_limited"
+  | "model_not_found"
+  | "transient_outage"
+  | "unknown";
+
+export function classifyGeminiError(err: unknown): {
+  category: GeminiErrorCategory;
+  retryable: boolean;
+  retryAfterMs?: number;
+} {
+  const msg = (err instanceof Error ? err.message : String(err || "")).toLowerCase();
+
+  if (
+    msg.includes("api_key_invalid") ||
+    msg.includes("api key not found") ||
+    msg.includes("invalid api key")
+  ) {
+    return { category: "invalid_credentials", retryable: false };
+  }
+
+  if (
+    msg.includes("generaterequestsperday") ||
+    msg.includes("exceeded your current quota") ||
+    msg.includes("billing") ||
+    msg.includes("resource_exhausted")
+  ) {
+    return { category: "hard_quota_exhausted", retryable: false };
+  }
+
+  if (msg.includes("model_not_found") || msg.includes("is not found") || msg.includes(" 404 ")) {
+    return { category: "model_not_found", retryable: false };
+  }
+
+  const retryDelayMatch = msg.match(/retrydelay["':\s]+(\d+)s/i);
+  const retryAfterMs = retryDelayMatch ? Math.min(10000, Number(retryDelayMatch[1]) * 1000) : undefined;
+
+  if (msg.includes("429") || msg.includes("rate limit")) {
+    return { category: "rate_limited", retryable: true, retryAfterMs };
+  }
+
+  if (
+    msg.includes("503") ||
+    msg.includes("unavailable") ||
+    msg.includes("timed out") ||
+    msg.includes("econnreset") ||
+    msg.includes("fetch failed")
+  ) {
+    return { category: "transient_outage", retryable: true };
+  }
+
+  return { category: "unknown", retryable: false };
+}
+
+async function sleepWithJitter(baseMs: number): Promise<void> {
+  const jitter = Math.floor(Math.random() * 250);
+  await new Promise((resolve) => setTimeout(resolve, baseMs + jitter));
+}
+
+async function executeWithBackoff<T>(fn: () => Promise<T>, maxAttempts = 2): Promise<T> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      const classified = classifyGeminiError(err);
+      if (!classified.retryable || attempt === maxAttempts - 1) {
+        throw err;
+      }
+      const delayMs = classified.retryAfterMs ?? Math.min(4000, 600 * 2 ** attempt);
+      await sleepWithJitter(delayMs);
+    }
+  }
+  throw lastError;
+}
+
 export async function getWorkingGeminiModel(): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured.");
   }
 
-  const client = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
-  let lastError: unknown = null;
-
-  for (const modelName of getCandidateModels()) {
-    try {
-      const response = await Promise.race([
-        client.models.generateContent({
-          model: modelName,
-          contents: "Reply with only OK",
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("Gemini health probe timed out")), 10000)
-        ),
-      ]);
-      const text = response.text?.trim() || "";
-      if (text.length > 0) {
-        return modelName;
-      }
-    } catch (err) {
-      lastError = err;
-    }
+  const now = Date.now();
+  if (cachedHealthModel && cachedHealthModel.expiresAt > now) {
+    return cachedHealthModel.model;
   }
 
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("Gemini health test failed on all candidate models.");
+  if (pendingHealthProbe) {
+    return pendingHealthProbe;
+  }
+
+  pendingHealthProbe = (async () => {
+    const client = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
+    let lastError: unknown = null;
+
+    for (const modelName of getCandidateModels()) {
+      try {
+        const response = await Promise.race([
+          client.models.generateContent({
+            model: modelName,
+            contents: "Reply with only OK",
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Gemini health probe timed out")), 10000)
+          ),
+        ]);
+        const text = response.text?.trim() || "";
+        if (text.length > 0) {
+          cachedHealthModel = { model: modelName, expiresAt: Date.now() + HEALTH_CACHE_TTL_MS };
+          return modelName;
+        }
+      } catch (err) {
+        lastError = err;
+        const classified = classifyGeminiError(err);
+        if (classified.category === "invalid_credentials") {
+          throw err;
+        }
+      }
+    }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new Error("Gemini health test failed on all candidate models.");
+  })();
+
+  try {
+    return await pendingHealthProbe;
+  } finally {
+    pendingHealthProbe = null;
+  }
 }
 
 export async function testGemini(): Promise<{ success: boolean; model: string; error?: string }> {
@@ -74,22 +184,26 @@ export async function generateGeminiContent(
 
   for (const modelName of models) {
     try {
-      const response = await Promise.race([
-        client.models.generateContent({
-          model: modelName,
-          contents: prompt,
-          config: {
-            systemInstruction,
-            responseMimeType: "application/json",
-          },
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new Error(`Gemini request timed out after ${GEMINI_TIMEOUT_MS}ms`)),
-            GEMINI_TIMEOUT_MS
-          )
-        ),
-      ]);
+      const response = await executeWithBackoff(
+        () =>
+          Promise.race([
+            client.models.generateContent({
+              model: modelName,
+              contents: prompt,
+              config: {
+                systemInstruction,
+                responseMimeType: "application/json",
+              },
+            }),
+            new Promise<never>((_, reject) =>
+              setTimeout(
+                () => reject(new Error(`Gemini request timed out after ${GEMINI_TIMEOUT_MS}ms`)),
+                GEMINI_TIMEOUT_MS
+              )
+            ),
+          ]),
+        2
+      );
 
       const text = response.text?.trim() || "";
       if (text.length > 0) {
@@ -97,6 +211,10 @@ export async function generateGeminiContent(
       }
     } catch (err) {
       lastError = err;
+      const classified = classifyGeminiError(err);
+      if (classified.category === "invalid_credentials") {
+        throw err;
+      }
     }
   }
 
@@ -122,26 +240,30 @@ export async function extractTextFromFileWithGemini(
   let lastError: unknown = null;
   for (const modelName of getCandidateModels()) {
     try {
-      const response = await Promise.race([
-        client.models.generateContent({
-          model: modelName,
-          contents: [
-            {
-              inlineData: {
-                data: buffer.toString("base64"),
-                mimeType,
-              },
-            },
-            prompt,
-          ],
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new Error(`Gemini OCR timed out for ${fileName}`)),
-            GEMINI_TIMEOUT_MS
-          )
-        ),
-      ]);
+      const response = await executeWithBackoff(
+        () =>
+          Promise.race([
+            client.models.generateContent({
+              model: modelName,
+              contents: [
+                {
+                  inlineData: {
+                    data: buffer.toString("base64"),
+                    mimeType,
+                  },
+                },
+                prompt,
+              ],
+            }),
+            new Promise<never>((_, reject) =>
+              setTimeout(
+                () => reject(new Error(`Gemini OCR timed out for ${fileName}`)),
+                GEMINI_TIMEOUT_MS
+              )
+            ),
+          ]),
+        2
+      );
 
       const text = response.text?.trim() || "";
       if (text.length > 0) {
@@ -149,6 +271,10 @@ export async function extractTextFromFileWithGemini(
       }
     } catch (err) {
       lastError = err;
+      const classified = classifyGeminiError(err);
+      if (classified.category === "invalid_credentials") {
+        throw err;
+      }
     }
   }
 

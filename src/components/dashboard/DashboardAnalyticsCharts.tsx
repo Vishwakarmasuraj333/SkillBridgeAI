@@ -1,41 +1,36 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
-import { BarChart3, AlertCircle, RefreshCw, Compass, Briefcase, GraduationCap, Calendar } from "lucide-react";
+import { BarChart3, AlertCircle, RefreshCw, Download } from "lucide-react";
+import { CareerAnalyticsPanel } from "./CareerAnalyticsPanel";
+import { PipelineAnalyticsPanel } from "./PipelineAnalyticsPanel";
+import type {
+  CareerAnalyticsResponse,
+  PipelineAnalyticsResponse,
+} from "./analytics-types";
 
-interface DashboardAnalyticsPayload {
-  rangeDays: number;
-  windowStartUtc: string;
-  timezone: string;
-  stats: {
-    totalApplications: number;
-    roadmapCompletion: { completed: number; total: number; percentage: number };
-  };
-  charts: {
-    applicationStatusSeries: Array<{ status: string; count: number }>;
-    applicationsOverTime: Array<{ date: string; count: number }>;
-    analysisScoreTrend: Array<{ date: string; score: number; type: string }>;
-    interviewScoreTrend: Array<{ label: string; date: string; score: number }>;
-  };
-}
+const STATUS_FILTER_OPTIONS = [
+  "ALL",
+  "SAVED",
+  "APPLIED",
+  "ASSESSMENT",
+  "INTERVIEW",
+  "OFFER",
+  "HIRED",
+  "REJECTED",
+  "WITHDRAWN",
+] as const;
 
 export default function DashboardAnalyticsCharts() {
-  const [days, setDays] = useState<"7" | "30" | "90">("30");
-  const [data, setData] = useState<DashboardAnalyticsPayload | null>(null);
+  const [view, setView] = useState<"all" | "career" | "pipeline">("all");
+  const [days, setDays] = useState<"7" | "30" | "90" | "all">("30");
+  const [granularity, setGranularity] = useState<"daily" | "weekly" | "monthly">("daily");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [selectedRole, setSelectedRole] = useState<string>("");
+  const [page, setPage] = useState(1);
+
+  const [careerData, setCareerData] = useState<CareerAnalyticsResponse | null>(null);
+  const [pipelineData, setPipelineData] = useState<PipelineAnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -44,46 +39,99 @@ export default function DashboardAnalyticsCharts() {
     let active = true;
     (async () => {
       try {
-        const res = await fetch(`/api/dashboard/stats?days=${days}`, { cache: "no-store" });
-        const json = (await res.json()) as DashboardAnalyticsPayload & { error?: string };
+        const careerParams = new URLSearchParams({ days });
+        if (selectedRole) careerParams.set("role", selectedRole);
+
+        const pipelineParams = new URLSearchParams({
+          days,
+          granularity,
+          status: statusFilter,
+          page: String(page),
+          pageSize: "6",
+        });
+
+        const [careerRes, pipelineRes] = await Promise.all([
+          fetch(`/api/analytics/career?${careerParams.toString()}`, { cache: "no-store" }),
+          fetch(`/api/analytics/pipeline?${pipelineParams.toString()}`, { cache: "no-store" }),
+        ]);
+
+        const [careerJson, pipelineJson] = await Promise.all([
+          careerRes.json(),
+          pipelineRes.json(),
+        ]);
+
         if (!active) return;
-        if (!res.ok) {
-          setError(json.error || "Unable to load analytics metrics.");
+
+        if (!careerRes.ok || !pipelineRes.ok) {
+          setError(
+            careerJson.error ||
+              pipelineJson.error ||
+              "Unable to load analytics metrics."
+          );
         } else {
           setError("");
-          setData(json);
+          setCareerData(careerJson as CareerAnalyticsResponse);
+          setPipelineData(pipelineJson as PipelineAnalyticsResponse);
         }
       } catch {
-        if (active) setError("Network failure loading dashboard analytics.");
+        if (active) setError("Network failure loading analytics metrics.");
       } finally {
         if (active) setLoading(false);
       }
     })();
+
     return () => {
       active = false;
     };
-  }, [days, reloadNonce]);
+  }, [days, granularity, statusFilter, selectedRole, page, reloadNonce]);
 
-  const handleRangeChange = (nextDays: "7" | "30" | "90") => {
-    if (nextDays === days) return;
+  const handleDaysChange = (next: "7" | "30" | "90" | "all") => {
     setLoading(true);
-    setDays(nextDays);
+    setPage(1);
+    setDays(next);
   };
 
-  if (loading) {
+  const handleGranularityChange = (next: "daily" | "weekly" | "monthly") => {
+    setLoading(true);
+    setGranularity(next);
+  };
+
+  const handleStatusChange = (next: string) => {
+    setLoading(true);
+    setPage(1);
+    setStatusFilter(next);
+  };
+
+  const handleRoleChange = (nextRole: string) => {
+    setLoading(true);
+    setSelectedRole(nextRole);
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    setLoading(true);
+    setPage(nextPage);
+  };
+
+  if (loading && !careerData && !pipelineData) {
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" aria-label="Loading analytics charts">
-        {[1, 2].map((idx) => (
-          <div key={idx} className="h-72 rounded-2xl bg-card border border-border p-5 animate-pulse space-y-4">
-            <div className="h-4 w-48 bg-secondary rounded" />
-            <div className="h-48 w-full bg-secondary/50 rounded-xl" />
-          </div>
-        ))}
+      <div className="space-y-4" aria-label="Loading analytics dashboard">
+        <div className="h-12 rounded-xl bg-card border border-border animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {[1, 2].map((idx) => (
+            <div
+              key={idx}
+              className="h-64 rounded-2xl bg-card border border-border p-5 animate-pulse space-y-4"
+            >
+              <div className="h-4 w-48 bg-secondary rounded" />
+              <div className="h-44 w-full bg-secondary/50 rounded-xl" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
 
-  if (error || !data) {
+  if (error || !careerData || !pipelineData) {
     return (
       <div className="p-5 rounded-2xl bg-destructive/10 border border-destructive/20 flex items-center justify-between gap-4 text-sm text-destructive">
         <div className="flex items-center gap-2.5">
@@ -105,264 +153,134 @@ export default function DashboardAnalyticsCharts() {
     );
   }
 
-  const hasApplications = data.charts.applicationStatusSeries.some((s) => s.count > 0);
-  const hasAppsOverTime = data.charts.applicationsOverTime.length > 0;
-  const hasAnalysisTrend = data.charts.analysisScoreTrend.length > 0;
-  const hasInterviewTrend = data.charts.interviewScoreTrend.length > 0;
-  const roadmap = data.stats.roadmapCompletion;
+  const pipelineExportUrl = `/api/analytics/export?scope=pipeline&days=${days}&status=${encodeURIComponent(
+    statusFilter
+  )}`;
+  const careerExportUrl = `/api/analytics/export?scope=career&days=${days}`;
 
   return (
-    <section aria-label="Workspace Career Analytics" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-label="Career and Pipeline Analytics" className="space-y-6">
+      {/* Header & Controls */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-primary" />
             <span>Career &amp; Pipeline Analytics</span>
           </h2>
           <p className="text-xs text-muted-foreground">
-            Real user-scoped database metrics &bull; Window: Last {data.rangeDays} days ({data.timezone}, since{" "}
-            {data.windowStartUtc.slice(0, 10)})
+            Server-aggregated user-scoped metrics ({careerData.timezone}) &bull;{" "}
+            {careerData.windowStartUtc
+              ? `Since ${careerData.windowStartUtc.slice(0, 10)}`
+              : "All-time records"}
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-secondary/60 p-1 border border-border" role="group" aria-label="Analytics time range">
-          {(["7", "30", "90"] as const).map((opt) => (
-            <button
-              key={opt}
-              type="button"
-              onClick={() => handleRangeChange(opt)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                days === opt
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {opt}D
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* View Tabs */}
+          <div
+            className="inline-flex rounded-xl bg-secondary/60 p-1 border border-border"
+            role="tablist"
+            aria-label="Analytics section view"
+          >
+            {(
+              [
+                { id: "all", label: "Combined" },
+                { id: "career", label: "Career" },
+                { id: "pipeline", label: "Pipeline" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={view === tab.id}
+                onClick={() => setView(tab.id)}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  view === tab.id
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Date Range Filter */}
+          <div
+            className="inline-flex rounded-xl bg-secondary/60 p-1 border border-border"
+            role="group"
+            aria-label="Analytics date range"
+          >
+            {(["7", "30", "90", "all"] as const).map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => handleDaysChange(opt)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  days === opt
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {opt === "all" ? "All" : `${opt}D`}
+              </button>
+            ))}
+          </div>
+
+          {/* Trend Granularity */}
+          <select
+            aria-label="Trend time grouping"
+            value={granularity}
+            onChange={(e) =>
+              handleGranularityChange(e.target.value as "daily" | "weekly" | "monthly")
+            }
+            className="h-8 px-2.5 rounded-xl border border-input bg-card text-xs font-medium"
+          >
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+
+          {/* Pipeline Status Filter */}
+          <select
+            aria-label="Filter pipeline status"
+            value={statusFilter}
+            onChange={(e) => handleStatusChange(e.target.value)}
+            className="h-8 px-2.5 rounded-xl border border-input bg-card text-xs font-medium"
+          >
+            {STATUS_FILTER_OPTIONS.map((st) => (
+              <option key={st} value={st}>
+                {st === "ALL" ? "All Statuses" : st}
+              </option>
+            ))}
+          </select>
+
+          {/* CSV Exports */}
+          <a
+            href={careerExportUrl}
+            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-xl border border-border bg-card hover:bg-secondary text-xs font-semibold transition-colors"
+          >
+            <Download className="h-3.5 w-3.5 text-cyan-500" />
+            <span>Career CSV</span>
+          </a>
+          <a
+            href={pipelineExportUrl}
+            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-xl border border-border bg-card hover:bg-secondary text-xs font-semibold transition-colors"
+          >
+            <Download className="h-3.5 w-3.5 text-emerald-500" />
+            <span>Pipeline CSV</span>
+          </a>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Chart 1: Resume & Job Match Score Trend */}
-        <div className="p-5 rounded-2xl bg-card border border-border space-y-3">
-          <div>
-            <h3 className="text-sm font-bold">Resume ATS &amp; Job Match History</h3>
-            <p className="text-[11px] text-muted-foreground">
-              Unit: Heuristic/AI Score (0–100%) &bull; Source: Prisma <code>ResumeAnalysis</code>
-            </p>
-          </div>
+      {(view === "all" || view === "career") && (
+        <CareerAnalyticsPanel data={careerData} onRoleChange={handleRoleChange} />
+      )}
 
-          {!hasAnalysisTrend ? (
-            <div className="h-52 flex flex-col items-center justify-center text-center border border-dashed border-border rounded-xl p-4 space-y-2">
-              <p className="text-xs text-muted-foreground">
-                No resume analyses or job matches recorded in the last {data.rangeDays} days.
-              </p>
-              <Link href="/dashboard/resume-analyzer" className="text-xs font-semibold text-primary hover:underline">
-                Run Resume Scan →
-              </Link>
-            </div>
-          ) : (
-            <>
-              <div className="h-52 w-full" aria-label="Line chart of resume and job match scores over time">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={data.charts.analysisScoreTrend} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                    <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} unit="%" />
-                    <Tooltip />
-                    <Line
-                      type="monotone"
-                      dataKey="score"
-                      name="Score (%)"
-                      stroke="#10b981"
-                      strokeWidth={2}
-                      dot={{ r: 3 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <details className="text-[11px] text-muted-foreground">
-                <summary className="cursor-pointer hover:text-foreground">View Accessible Data Table</summary>
-                <table className="w-full mt-2 text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="py-1">Date</th>
-                      <th className="py-1">Type</th>
-                      <th className="py-1 text-right">Score</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.charts.analysisScoreTrend.map((pt, idx) => (
-                      <tr key={idx} className="border-b border-border/40">
-                        <td className="py-1 font-mono">{pt.date}</td>
-                        <td className="py-1">{pt.type}</td>
-                        <td className="py-1 text-right font-mono">{pt.score}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
-            </>
-          )}
-        </div>
-
-        {/* Chart 2: Application CRM Status Distribution */}
-        <div className="p-5 rounded-2xl bg-card border border-border space-y-3">
-          <div>
-            <h3 className="text-sm font-bold flex items-center gap-1.5">
-              <Briefcase className="h-3.5 w-3.5 text-primary" />
-              <span>Application Pipeline Distribution</span>
-            </h3>
-            <p className="text-[11px] text-muted-foreground">
-              Unit: Count of Applications &bull; Source: Prisma <code>JobApplication</code> ({data.stats.totalApplications} total)
-            </p>
-          </div>
-
-          {!hasApplications ? (
-            <div className="h-52 flex flex-col items-center justify-center text-center border border-dashed border-border rounded-xl p-4 space-y-2">
-              <p className="text-xs text-muted-foreground">No tracked job applications stored yet.</p>
-              <Link href="/dashboard/job-matcher" className="text-xs font-semibold text-primary hover:underline">
-                Open Job Application CRM →
-              </Link>
-            </div>
-          ) : (
-            <>
-              <div className="h-52 w-full" aria-label="Bar chart of job applications by pipeline status">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.charts.applicationStatusSeries} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                    <XAxis dataKey="status" tick={{ fontSize: 9 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
-                    <Tooltip />
-                    <Bar dataKey="count" name="Applications" fill="#087f5b" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              <details className="text-[11px] text-muted-foreground">
-                <summary className="cursor-pointer hover:text-foreground">View Accessible Data Table</summary>
-                <table className="w-full mt-2 text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="py-1">Status</th>
-                      <th className="py-1 text-right">Count</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.charts.applicationStatusSeries.map((row) => (
-                      <tr key={row.status} className="border-b border-border/40">
-                        <td className="py-1">{row.status}</td>
-                        <td className="py-1 text-right font-mono">{row.count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Row 2: Applications Over Time + Interview Practice Scores + Learning Roadmap */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="p-5 rounded-2xl bg-card border border-border space-y-3">
-          <div>
-            <h3 className="text-sm font-bold flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-primary" />
-              <span>Applications Logged Over Time</span>
-            </h3>
-            <p className="text-[11px] text-muted-foreground">
-              Unit: Applications Created/Day &bull; Source: Prisma <code>JobApplication</code> (Last {data.rangeDays}D)
-            </p>
-          </div>
-          {!hasAppsOverTime ? (
-            <div className="h-44 flex flex-col items-center justify-center text-center border border-dashed border-border rounded-xl p-4 space-y-2">
-              <p className="text-xs text-muted-foreground">No applications logged in the last {data.rangeDays} days.</p>
-              <Link href="/dashboard/job-matcher" className="text-xs font-semibold text-primary hover:underline">
-                Track First Application →
-              </Link>
-            </div>
-          ) : (
-            <div className="h-44 w-full" aria-label="Area chart of applications created over time">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data.charts.applicationsOverTime} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                  <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <Tooltip />
-                  <Area type="monotone" dataKey="count" name="Applications" stroke="#10b981" fill="rgba(16,185,129,0.22)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        <div className="p-5 rounded-2xl bg-card border border-border space-y-3">
-          <div>
-            <h3 className="text-sm font-bold flex items-center gap-1.5">
-              <GraduationCap className="h-3.5 w-3.5 text-primary" />
-              <span>Mock Interview Practice Scores</span>
-            </h3>
-            <p className="text-[11px] text-muted-foreground">
-              Unit: Advisory Rubric Estimate (0–100) &bull; Source: Prisma <code>InterviewAnswer</code> (Last {data.rangeDays}D)
-            </p>
-          </div>
-          {!hasInterviewTrend ? (
-            <div className="h-44 flex flex-col items-center justify-center text-center border border-dashed border-border rounded-xl p-4 space-y-2">
-              <p className="text-xs text-muted-foreground">No evaluated interview answers in this window.</p>
-              <Link href="/dashboard/interview-coach" className="text-xs font-semibold text-primary hover:underline">
-                Practice Mock Interview →
-              </Link>
-            </div>
-          ) : (
-            <div className="h-44 w-full" aria-label="Bar chart of interview rubric scores">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.charts.interviewScoreTrend} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                  <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
-                  <Tooltip />
-                  <Bar dataKey="score" name="Rubric Score" fill="#10b981" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        <div className="p-5 rounded-2xl bg-card border border-border flex flex-col justify-between space-y-4">
-          <div className="space-y-1">
-            <h3 className="text-sm font-bold flex items-center gap-1.5">
-              <Compass className="h-3.5 w-3.5 text-primary" />
-              <span>Roadmap Milestone Completion</span>
-            </h3>
-            <p className="text-[11px] text-muted-foreground">
-              Source: Prisma <code>CareerMilestone</code> &bull; {roadmap.completed} of {roadmap.total} completed
-            </p>
-          </div>
-
-          {roadmap.total === 0 ? (
-            <div className="p-6 border border-dashed border-border rounded-xl text-center space-y-2">
-              <p className="text-xs text-muted-foreground">No career roadmap milestones created yet.</p>
-              <Link href="/dashboard/career-roadmap" className="text-xs font-semibold text-primary hover:underline">
-                Generate Career Roadmap →
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs font-semibold">
-                <span>Completion Progress</span>
-                <span className="font-mono text-primary">{roadmap.percentage}%</span>
-              </div>
-              <div className="h-3 w-full rounded-full bg-secondary overflow-hidden" role="progressbar" aria-valuenow={roadmap.percentage} aria-valuemin={0} aria-valuemax={100}>
-                <div
-                  className="h-full bg-primary transition-all duration-300"
-                  style={{ width: `${roadmap.percentage}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      {(view === "all" || view === "pipeline") && (
+        <PipelineAnalyticsPanel data={pipelineData} onPageChange={handlePageChange} />
+      )}
     </section>
   );
 }

@@ -98,6 +98,24 @@ async function run() {
     const statsA = await statsARes.json();
     assert(statsARes.status === 200 && statsA.stats.totalResumes === 0 && statsA.stats.totalApplications === 0, "Zero-data analytics check failed for User A");
 
+    const careerARes = await fetch(`${base}/api/analytics/career?days=30`, { headers: { Cookie: cookieA } });
+    const careerA = await careerARes.json();
+    assert(careerARes.status === 200 && careerA.overview.readiness.score === null, "Zero-data career readiness must be null for User A");
+
+    const pipelineARes = await fetch(`${base}/api/analytics/pipeline?days=30&granularity=weekly&page=1&pageSize=5`, { headers: { Cookie: cookieA } });
+    const pipelineA = await pipelineARes.json();
+    assert(pipelineARes.status === 200 && pipelineA.summary.totalApplications === 0 && pipelineA.charts.conversions.every((c) => c.rate === null), "Zero-data pipeline conversion must return null rates for User A");
+
+    const badFilterRes = await fetch(`${base}/api/analytics/pipeline?days=invalid_range`, { headers: { Cookie: cookieA } });
+    assert(badFilterRes.status === 400, `Invalid analytics filter should return 400, got ${badFilterRes.status}`);
+
+    const unauthExport = await fetch(`${base}/api/analytics/export?scope=pipeline`);
+    assert(unauthExport.status === 401, `Unauthenticated analytics export should return 401, got ${unauthExport.status}`);
+
+    const authExportA = await fetch(`${base}/api/analytics/export?scope=pipeline`, { headers: { Cookie: cookieA } });
+    const csvTextA = await authExportA.text();
+    assert(authExportA.status === 200 && !csvTextA.includes("PrivateCo"), "User A CSV export must not include User B data");
+
     // 4. Reject invalid executable resume upload
     const badForm = new FormData();
     badForm.append("file", new Blob(["MZ-fake-exe"], { type: "application/octet-stream" }), "malware.exe");

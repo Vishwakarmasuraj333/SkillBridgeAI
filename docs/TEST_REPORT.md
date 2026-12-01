@@ -11,9 +11,9 @@
 | --- | --- | :---: | --- |
 | TypeScript Strict Check | `npx tsc --noEmit` | `0` | **0 errors** across the workspace |
 | Full-Repo ESLint | `npm run lint` | `0` | **0 errors, 0 warnings** |
-| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **19 passed, 0 failed, 0 skipped** in latest verified run (uses mocked AI stream for assistant transport unit test) |
-| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe ml-service -v` | `0` | **5 passed, 0 failed** in `4.08s` (1 FastAPI TestClient httpx deprecation warning) |
-| Full Production Build | `npm run build` (`prisma generate && next build`) | `0` | Prisma Client `v6.19.3` generated (`229ms`); Turbopack compiled in `21.7s`, TS finished in `15.5s`, 33/33 static/SSG pages + Proxy middleware + all dynamic/API routes |
+| Node Unit & Security Suite | `npm test` (`tests/core.test.mjs`, `tests/assistant.test.mjs`, `tests/security-api.test.mjs`) | `0` | **23 passed, 0 failed, 0 skipped** in `4649.6612ms` (includes zero-denominator conversion, query validation, CSV formula escaping, Gemini classifier & mocked stream transport) |
+| Python ML Pytest Suite | `.\ml-service\.venv\Scripts\pytest.exe ml-service -v` | `0` | **5 passed, 0 failed** in `5.33s` (1 FastAPI TestClient httpx deprecation warning) |
+| Full Production Build | `npm run build` (`prisma generate && next build`) | `0` | Prisma Client `v6.19.3` generated (`205ms`); Turbopack compiled in `18.7s`, TS finished in `13.8s`, 33/33 static/SSG pages + `/api/analytics/*` + Proxy middleware |
 | Dependency Security Audit | `npm audit --audit-level=high` | Non-zero | **24 vulnerabilities** (`9 moderate`, `14 high`, `1 critical`) reported in lockfile dependencies (tracked in CI & security review; major upgrades withheld to avoid unrequested breaking changes) |
 
 ---
@@ -28,8 +28,9 @@ Verified against live Next.js (`http://localhost:3000`), XAMPP MariaDB (`skillbr
    - Unauthenticated requests to `/dashboard`, `/dashboard/resume-upload`, `/dashboard/assistant`, and `/dashboard/admin` return HTTP `307` redirecting to `/login` (`src/proxy.ts` + `DashboardLayout`).
    - Unauthenticated requests to private APIs return HTTP `401 Unauthorized`.
    - Authenticated sweep across all **24 `/dashboard/*` page routes** returned HTTP `200` (0 `404` errors).
-4. **Cross-User Isolation & Security (`node tests/live-isolation.mjs`)**: Passed (`exit code 0`) — verified cross-user read/update/delete rejection (`404`/`403`) on resumes, CRM applications, and chat conversations, zero-data analytics consistency, and invalid upload rejection (`400`).
-5. **Full 11-Journey Live E2E Suite (`node tests/live-e2e-full.mjs`)**: **Passed `11/11` (`exit code 0`)**:
+4. **Career & Pipeline Analytics Endpoints (`/api/analytics/career`, `/api/analytics/pipeline`, `/api/analytics/export`)**: Passed live authenticated checks (`200` on career, pipeline, and `text/csv` export; `400` on invalid filters; `401` on unauthenticated export; `readiness=71`, `skillCov=90`, `statuses=8`, zero-denominator `null` rates verified in `tests/live-isolation.mjs`).
+5. **Cross-User Isolation & Security (`node tests/live-isolation.mjs`)**: Passed (`exit code 0`) — verified cross-user read/update/delete rejection (`404`/`403`) on resumes, CRM applications, chat conversations, CSV export isolation, zero-data analytics consistency, and invalid upload rejection (`400`).
+6. **Full 11-Journey Live E2E Suite (`node tests/live-e2e-full.mjs`)**: **Passed `11/11` (`exit code 0`)** *(run prior to the final analytics UI/API expansion)*:
    - Journey 1: Temporary user registration, `/dashboard` (`200`), and `/api/dashboard/stats?range=30` (`200`, includes `charts.applicationsOverTime`)
    - Journey 2: Gemini Career Copilot conversation creation + live SSE stream (`event: done`)
    - Journey 3: Reload persisted conversation & verify saved messages (`GET /api/assistant/conversations/[id]`)

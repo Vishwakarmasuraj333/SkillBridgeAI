@@ -6,15 +6,9 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { APPLICATION_STATUS_ORDER } from "@/lib/analytics/summary";
 
-const APPLICATION_STATUSES = [
-  "SAVED",
-  "APPLIED",
-  "ASSESSMENT",
-  "INTERVIEW",
-  "OFFER",
-  "REJECTED",
-] as const;
+const APPLICATION_STATUSES = APPLICATION_STATUS_ORDER;
 
 const updateSchema = z.object({
   status: z.enum(APPLICATION_STATUSES).optional(),

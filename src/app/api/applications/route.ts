@@ -6,15 +6,9 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { APPLICATION_STATUS_ORDER } from "@/lib/analytics/summary";
 
-const APPLICATION_STATUSES = [
-  "SAVED",
-  "APPLIED",
-  "ASSESSMENT",
-  "INTERVIEW",
-  "OFFER",
-  "REJECTED",
-] as const;
+const APPLICATION_STATUSES = APPLICATION_STATUS_ORDER;
 
 const createApplicationSchema = z.object({
   company: z.string().trim().min(1, "Company name is required.").max(140),
@@ -81,14 +75,9 @@ export async function GET(req: Request) {
       }),
     ]);
 
-    const statusCounts: Record<string, number> = {
-      SAVED: 0,
-      APPLIED: 0,
-      ASSESSMENT: 0,
-      INTERVIEW: 0,
-      OFFER: 0,
-      REJECTED: 0,
-    };
+    const statusCounts: Record<string, number> = Object.fromEntries(
+      APPLICATION_STATUSES.map((s) => [s, 0])
+    );
     for (const row of groupedCounts) {
       statusCounts[row.status] = row._count._all;
     }

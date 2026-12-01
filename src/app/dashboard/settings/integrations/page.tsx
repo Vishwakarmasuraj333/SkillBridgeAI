@@ -2,12 +2,46 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plug, CheckCircle2, AlertCircle, RefreshCw, Loader2 } from "lucide-react";
+import { Plug, CheckCircle2, AlertCircle, RefreshCw, Loader2, Copy, Check } from "lucide-react";
+
+const ENV_TEMPLATE = `# Database (MySQL / MariaDB / TiDB Cloud)
+DATABASE_URL="mysql://username:password@localhost:3306/skillbridge_db"
+
+# Session / JWT Secret (strong 32+ byte hex secret)
+JWT_SECRET="replace-with-a-strong-random-secret"
+APP_URL="http://localhost:3000"
+
+# Google Gemini AI (Primary) & Optional OpenAI Fallback
+GEMINI_API_KEY=""
+GEMINI_MODEL="gemini-2.5-flash"
+GEMINI_FALLBACK_MODEL="gemini-2.5-flash-lite"
+OPENAI_API_KEY=""
+OPENAI_MODEL="gpt-4o-mini"
+AI_DEMO_MODE="false"
+
+# Google OAuth 2.0
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
+GOOGLE_CALLBACK_URL="http://localhost:3000/api/auth/google/callback"
+
+# Python ML Microservice & Optional Integrations
+ML_SERVICE_URL="http://127.0.0.1:8001"
+GITHUB_TOKEN=""
+RAZORPAY_KEY_ID=""
+RAZORPAY_KEY_SECRET=""
+NEXT_PUBLIC_RAZORPAY_KEY_ID=""
+RAZORPAY_WEBHOOK_SECRET=""
+SMTP_HOST=""
+SMTP_PORT="587"
+SMTP_USER=""
+SMTP_PASS=""
+SMTP_FROM="SkillBridge AI <noreply@example.com>"`;
 
 export default function SettingsIntegrationsPage() {
   const [config, setConfig] = useState<Record<string, unknown> | null>(null);
   const [health, setHealth] = useState<Record<string, unknown> | null>(null);
   const [testing, setTesting] = useState(false);
+  const [copiedEnv, setCopiedEnv] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -23,6 +57,16 @@ export default function SettingsIntegrationsPage() {
       setHealth(await res.json());
     } finally {
       setTesting(false);
+    }
+  };
+
+  const copyEnvTemplate = async () => {
+    try {
+      await navigator.clipboard.writeText(ENV_TEMPLATE);
+      setCopiedEnv(true);
+      setTimeout(() => setCopiedEnv(false), 2000);
+    } catch {
+      // Clipboard API unavailable
     }
   };
 
@@ -89,6 +133,28 @@ export default function SettingsIntegrationsPage() {
           {JSON.stringify(health, null, 2)}
         </pre>
       )}
+
+      <div className="p-5 rounded-2xl bg-card border border-border space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold">Safe Environment Template (`.env.example`)</h2>
+            <p className="text-[11px] text-muted-foreground">
+              Copy clean variable names for local or deployment setup without exposing secrets.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={copyEnvTemplate}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-secondary hover:bg-secondary/80 text-xs font-semibold cursor-pointer"
+          >
+            {copiedEnv ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copiedEnv ? "Copied" : "Copy .env Template"}</span>
+          </button>
+        </div>
+        <pre className="p-3.5 rounded-xl bg-background border border-border text-[11px] font-mono overflow-x-auto text-muted-foreground">
+          {ENV_TEMPLATE}
+        </pre>
+      </div>
 
       <Link href="/dashboard/settings" className="inline-block text-xs font-semibold text-primary hover:underline">
         ← Back to Settings Overview
