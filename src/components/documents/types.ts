@@ -121,9 +121,29 @@ export interface FormDraftDto {
 }
 
 export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function formatFriendlyDocumentError(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes("resource_exhausted") ||
+    lower.includes("generaterequestsperday") ||
+    lower.includes("exceeded your current quota")
+  ) {
+    return "Gemini API daily quota reached for OCR/Vision requests. Wait for quota reset, upgrade billing, or upload a searchable PDF, DOCX, or TXT document (which extracts locally without consuming OCR quota).";
+  }
+  if (lower.includes("429") || lower.includes("rate limit")) {
+    return "Gemini API rate limit reached temporarily. Wait a few seconds and click Process to retry.";
+  }
+  if (lower.includes("api_key_invalid") || lower.includes("invalid api key")) {
+    return "Gemini API key is invalid or unauthorized. Verify GEMINI_API_KEY in .env.";
+  }
+  return raw.length > 260 ? `${raw.slice(0, 260)}...` : raw;
 }
 
 export function stringifyFieldValue(value: unknown): string {

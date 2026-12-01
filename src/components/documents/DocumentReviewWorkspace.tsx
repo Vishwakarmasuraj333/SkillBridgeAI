@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   formatFileSize,
+  formatFriendlyDocumentError,
   stringifyFieldValue,
   type DocumentExtractedFieldDto,
   type DocumentRecordDto,
@@ -348,7 +349,7 @@ export default function DocumentReviewWorkspace({
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
                   <span className="font-semibold">{detail.extractionOutcome || detail.errorCode}: </span>
-                  {detail.errorMessage}
+                  {formatFriendlyDocumentError(detail.errorMessage)}
                 </div>
               </div>
             )}
@@ -548,7 +549,7 @@ export default function DocumentReviewWorkspace({
                         </span>
                         <span className="text-muted-foreground">
                           {new Date(job.createdAt).toLocaleString()}
-                          {job.errorMessage ? ` — ${job.errorMessage}` : ""}
+                          {job.errorMessage ? ` — ${formatFriendlyDocumentError(job.errorMessage)}` : ""}
                         </span>
                       </div>
                     ))}

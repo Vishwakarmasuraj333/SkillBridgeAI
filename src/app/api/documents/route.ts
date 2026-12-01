@@ -76,6 +76,7 @@ export async function GET(req: Request) {
       quota: {
         usedBytes: storageAgg._sum.sizeBytes ?? 0,
         maxUserQuotaBytes: limits.maxUserQuotaBytes,
+        maxQuotaBytes: limits.maxUserQuotaBytes,
         maxFileBytes: limits.maxFileBytes,
         retentionDays: limits.retentionDays,
       },

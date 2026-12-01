@@ -69,6 +69,25 @@ function splitIntoPageSegments(text: string, estimatedPages: number | null): Ext
   return segments;
 }
 
+function formatFriendlyOcrError(classified: ReturnType<typeof classifyGeminiError>, rawErr: unknown): string {
+  switch (classified.category) {
+    case "hard_quota_exhausted":
+      return "Gemini API daily quota reached for OCR/Vision requests. Wait for quota reset, enable billing, or upload a digital PDF, DOCX, or TXT document (processed locally without OCR quota).";
+    case "rate_limited":
+      return "Gemini API rate limit reached temporarily. Please wait briefly and re-run processing.";
+    case "invalid_credentials":
+      return "Gemini API credentials failed. Verify GEMINI_API_KEY in .env.";
+    case "model_not_found":
+      return "Configured Gemini OCR model was not found. Check GEMINI_MODEL in .env.";
+    case "transient_outage":
+      return "Gemini OCR service timed out or was temporarily unavailable. Please retry.";
+    default: {
+      const msg = rawErr instanceof Error ? rawErr.message : "OCR processing failed.";
+      return msg.length > 240 ? `${msg.slice(0, 240)}...` : msg;
+    }
+  }
+}
+
 export async function extractDocumentContent(params: {
   buffer: Buffer;
   fileName: string;
@@ -219,10 +238,7 @@ export async function extractDocumentContent(params: {
         pageCount: estimatedPageCount || 1,
         ocrAttempted: true,
         errorCode: classified.category.toUpperCase(),
-        errorMessage:
-          err instanceof Error
-            ? `OCR failed: ${err.message}`
-            : "Gemini OCR failed while processing scanned PDF.",
+        errorMessage: formatFriendlyOcrError(classified, err),
       };
     }
   }
@@ -277,7 +293,7 @@ export async function extractDocumentContent(params: {
       pageCount: 1,
       ocrAttempted: true,
       errorCode: classified.category.toUpperCase(),
-      errorMessage: err instanceof Error ? err.message : "Image OCR failed.",
+      errorMessage: formatFriendlyOcrError(classified, err),
     };
   }
 }

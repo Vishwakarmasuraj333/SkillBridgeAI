@@ -32,7 +32,17 @@ export default function DocumentAssistantWorkspace() {
         const docsJson = await docsRes.json();
         const list: DocumentRecordDto[] = docsJson.documents || [];
         setDocuments(list);
-        if (docsJson.quota) setQuota(docsJson.quota);
+        if (docsJson.quota) {
+          setQuota({
+            usedBytes: Number(docsJson.quota.usedBytes ?? 0),
+            maxQuotaBytes: Number(
+              docsJson.quota.maxQuotaBytes ??
+                docsJson.quota.maxUserQuotaBytes ??
+                50 * 1024 * 1024
+            ),
+            maxFileBytes: Number(docsJson.quota.maxFileBytes ?? 10 * 1024 * 1024),
+          });
+        }
         setSelectedDocId((prev) =>
           prev && list.some((d) => d.id === prev) ? prev : list[0]?.id ?? null
         );
