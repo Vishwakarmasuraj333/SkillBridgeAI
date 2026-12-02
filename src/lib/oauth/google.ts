@@ -2,14 +2,15 @@ import crypto from "crypto";
 import { OAuth2Client } from "google-auth-library";
 
 export function isGoogleOAuthConfigured(): boolean {
-  return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  return !!(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
 }
 
 export function getGoogleCallbackUrl(): string {
-  if (process.env.GOOGLE_CALLBACK_URL) {
-    return process.env.GOOGLE_CALLBACK_URL;
+  const configured = process.env.GOOGLE_CALLBACK_URL?.trim();
+  if (configured) {
+    return configured;
   }
-  const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  const appUrl = (process.env.APP_URL?.trim() || "http://localhost:3000").replace(/\/$/, "");
   return `${appUrl}/api/auth/google/callback`;
 }
 

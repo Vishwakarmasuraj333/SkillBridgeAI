@@ -119,6 +119,15 @@ export default function FloatingAssistantPanel({
   const providerReady = providers.length > 0;
   const hasError = messages.some((m) => m.role === "error");
 
+  function formatDisplayModel(rawModel: string | undefined): string | null {
+    if (!rawModel) return null;
+    const matched = providers.find((p) => p.model === rawModel || p.label === rawModel);
+    if (matched) return matched.label;
+    if (/gemini/i.test(rawModel)) return "SkillBridge AI Pro";
+    if (/gpt|openai/i.test(rawModel)) return "SkillBridge AI Edge";
+    return rawModel;
+  }
+
   async function copyMessage(id: string, text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -381,63 +390,17 @@ export default function FloatingAssistantPanel({
             <div className="h-10 w-3/4 rounded-xl bg-secondary" />
             <div className="h-16 w-5/6 rounded-xl bg-secondary/60" />
           </div>
-        ) : authenticated === false ? (
-          <div className="space-y-4">
-            <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-2.5">
-              <p className="text-xs font-semibold flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-emerald-500" />
-                Welcome to SkillBridge AI
-              </p>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Sign in to chat with live AI models, save conversation history, analyze skill gaps, and get tailored roadmap guidance.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:opacity-95"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  Sign In
-                </Link>
-                <Link
-                  href="/register"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
-                >
-                  Create Account
-                </Link>
-              </div>
-            </div>
-
-            {pageGuide?.authorizedLinks && (
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-muted-foreground uppercase">
-                  Quick Platform Links
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {pageGuide.authorizedLinks.map((lnk) => (
-                    <Link
-                      key={lnk.href}
-                      href={lnk.href}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs hover:bg-muted"
-                    >
-                      {lnk.label}
-                      <ChevronRight className="h-3 w-3" />
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
         ) : messages.length === 0 ? (
           <div className="space-y-4">
-            <div className="rounded-xl border border-border bg-secondary/35 p-3.5 space-y-1.5">
-              <p className="text-xs font-semibold">
-                Context: {pageGuide?.sectionName || "SkillBridge Workspace"}
+            <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-secondary/50 via-card to-primary/5 p-3.5 space-y-1.5">
+              <p className="text-xs font-semibold flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span>{pageGuide?.sectionName || "SkillBridge AI Assistant"}</span>
               </p>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Ask coding questions, interpret skill gaps, explore roadmap tasks, or navigate features securely using{" "}
-                <span className="font-mono text-foreground">
-                  {activeProviderObj?.label || "configured AI"}
+                Ask coding questions, prepare for interviews, analyze resumes, or explore roadmap tasks using{" "}
+                <span className="font-medium text-foreground">
+                  {activeProviderObj?.label || "SkillBridge AI"}
                 </span>
                 .
               </p>
@@ -460,7 +423,7 @@ export default function FloatingAssistantPanel({
 
             <div className="space-y-1.5">
               <p className="text-[11px] font-semibold text-muted-foreground uppercase">
-                Suggested Prompts
+                Quick Prompts
               </p>
               <div className="flex flex-col gap-1.5">
                 {(pageGuide?.quickPrompts || []).map((q) => (
@@ -558,7 +521,11 @@ export default function FloatingAssistantPanel({
 
                 {!isUser && msg.content && (!streaming || !isLastAssistant) && (
                   <div className="flex items-center gap-2.5 px-1 text-[10px] text-muted-foreground">
-                    {msg.model && <span className="font-mono">{msg.model}</span>}
+                    {formatDisplayModel(msg.model) && (
+                      <span className="font-medium text-muted-foreground">
+                        {formatDisplayModel(msg.model)}
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => copyMessage(msg.id, msg.content)}
@@ -572,7 +539,7 @@ export default function FloatingAssistantPanel({
                       )}
                       <span>{copiedId === msg.id ? "Copied" : "Copy"}</span>
                     </button>
-                    {isLastAssistant && prevUserText && !msg.id.startsWith("a-") && (
+                    {isLastAssistant && prevUserText && (!msg.id.startsWith("a-") || authenticated === false) && (
                       <button
                         type="button"
                         onClick={() => onSendPrompt(prevUserText, msg.id)}
@@ -610,68 +577,80 @@ export default function FloatingAssistantPanel({
       </div>
 
       {/* Input Composer */}
-      {authenticated !== false && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSendPrompt();
-          }}
-          className="border-t border-border bg-background/85 p-2.5 shrink-0 space-y-1.5"
-        >
-          <div className="flex items-end gap-2">
-            <textarea
-              ref={inputRef}
-              rows={1}
-              value={inputText}
-              onChange={(e) => onInputChange(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  onSendPrompt();
-                }
-              }}
-              placeholder={
-                providerReady
-                  ? "Ask SkillBridge AI anything... (Enter to send)"
-                  : "AI setup required on server"
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSendPrompt();
+        }}
+        className="border-t border-border bg-background/85 p-2.5 shrink-0 space-y-1.5"
+      >
+        <div className="flex items-end gap-2">
+          <textarea
+            ref={inputRef}
+            rows={1}
+            value={inputText}
+            onChange={(e) => onInputChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                onSendPrompt();
               }
-              disabled={!providerReady || streaming}
-              aria-label="Message SkillBridge AI"
-              className="flex-1 resize-none rounded-xl border border-input bg-card px-3 py-2 text-xs sm:text-[13px] text-foreground focus:outline-none focus:ring-2 focus:ring-ring max-h-28"
-            />
+            }}
+            placeholder={
+              providerReady
+                ? "Ask SkillBridge AI anything... (Enter to send)"
+                : "AI setup required on server"
+            }
+            disabled={!providerReady || streaming}
+            aria-label="Message SkillBridge AI"
+            className="flex-1 resize-none rounded-xl border border-input bg-card px-3 py-2 text-xs sm:text-[13px] text-foreground focus:outline-none focus:ring-2 focus:ring-ring max-h-28"
+          />
 
-            {streaming ? (
-              <button
-                type="button"
-                onClick={onStopStreaming}
-                aria-label="Stop generating"
-                className="inline-flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-destructive text-destructive-foreground hover:opacity-90 cursor-pointer"
-              >
-                <Square className="h-4 w-4" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!providerReady || !inputText.trim()}
-                aria-label="Send message"
-                className="inline-flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground hover:opacity-95 disabled:opacity-40 cursor-pointer"
-              >
-                <Send className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          {streaming ? (
+            <button
+              type="button"
+              onClick={onStopStreaming}
+              aria-label="Stop generating"
+              className="inline-flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-destructive text-destructive-foreground hover:opacity-90 cursor-pointer"
+            >
+              <Square className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!providerReady || !inputText.trim()}
+              aria-label="Send message"
+              className="inline-flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground hover:opacity-95 disabled:opacity-40 cursor-pointer"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          )}
+        </div>
 
-          <div className="flex items-center justify-between text-[10px] text-muted-foreground px-1">
-            <span>AI responses may need verification against your records.</span>
+        <div className="flex items-center justify-between text-[10px] text-muted-foreground px-1">
+          <span>
+            {authenticated === false
+              ? "Guest mode active — answers without signing in."
+              : "AI responses may need verification against your records."}
+          </span>
+          {authenticated === false ? (
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1 text-primary hover:underline font-medium shrink-0"
+            >
+              <LogIn className="h-3 w-3" />
+              <span>Save Chats</span>
+            </Link>
+          ) : (
             <Link
               href="/dashboard/assistant"
               className="text-primary hover:underline font-medium shrink-0"
             >
               Full View →
             </Link>
-          </div>
-        </form>
-      )}
+          )}
+        </div>
+      </form>
     </section>
   );
 }

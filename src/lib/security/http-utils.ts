@@ -28,3 +28,34 @@ export function sanitizeRedirectPath(
   }
   return trimmed;
 }
+
+export function isSecureCookieRequest(req: Request): boolean {
+  const forwardedProto = req.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwardedProto) {
+    return forwardedProto === "https";
+  }
+  try {
+    return new URL(req.url).protocol === "https:";
+  } catch {
+    return process.env.NODE_ENV === "production";
+  }
+}
+
+export function getPublicRequestOrigin(req: Request): string {
+  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || req.headers.get("host")?.trim();
+  const forwardedProto = req.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (host) {
+    const proto = forwardedProto || (new URL(req.url).protocol === "https:" ? "https" : "http");
+    return `${proto}://${host}`;
+  }
+  return new URL(req.url).origin;
+}

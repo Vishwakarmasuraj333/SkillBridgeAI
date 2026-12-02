@@ -7,6 +7,10 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { hashPassword, sanitizeRedirectPath, signToken } from "@/lib/auth";
 import {
+  getPublicRequestOrigin,
+  isSecureCookieRequest,
+} from "@/lib/security/http-utils";
+import {
   exchangeAndVerifyGoogleCode,
   isGoogleOAuthConfigured,
 } from "@/lib/oauth/google";
@@ -14,10 +18,17 @@ import { logError, logWarn } from "@/lib/logger";
 
 export async function GET(req: Request) {
   const reqUrl = new URL(req.url);
+  const requestOrigin = getPublicRequestOrigin(req);
+  const clearOAuthCookies = (res: NextResponse) => {
+    res.cookies.delete("oauth_google_state");
+    res.cookies.delete("oauth_google_verifier");
+    res.cookies.delete("oauth_google_redirect");
+    return res;
+  };
   const loginErrorUrl = (code: string) => {
-    const u = new URL("/login", reqUrl.origin);
+    const u = new URL("/login", requestOrigin);
     u.searchParams.set("oauth_error", code);
-    return NextResponse.redirect(u);
+    return clearOAuthCookies(NextResponse.redirect(u));
   };
 
   if (!isGoogleOAuthConfigured()) {
@@ -135,15 +146,18 @@ export async function GET(req: Request) {
       },
     });
 
-    cookieStore.set("token", token, {
+    const response = clearOAuthCookies(
+      NextResponse.redirect(new URL(redirectDest, requestOrigin))
+    );
+    response.cookies.set("token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isSecureCookieRequest(req),
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
     });
 
-    return NextResponse.redirect(new URL(redirectDest, reqUrl.origin));
+    return response;
   } catch (err) {
     logError("google_oauth_callback_error", err);
     return loginErrorUrl("google_auth_failed");

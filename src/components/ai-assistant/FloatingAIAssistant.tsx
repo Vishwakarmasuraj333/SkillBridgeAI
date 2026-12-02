@@ -238,7 +238,7 @@ export default function FloatingAIAssistant() {
   }
 
   async function clearActiveConversation() {
-    if (!conversationId) {
+    if (!authenticated || !conversationId) {
       startNewChat();
       return;
     }
@@ -309,6 +309,22 @@ export default function FloatingAIAssistant() {
     const tempUserId = `u-${Date.now()}`;
     const tempAstId = `a-${Date.now() + 1}`;
 
+    const isGuestSession = authenticated === false;
+    const guestHistory = isGuestSession
+      ? messages
+          .filter(
+            (m): m is FloatingMessage & { role: "user" | "assistant" } =>
+              (m.role === "user" || m.role === "assistant") &&
+              Boolean(m.content?.trim()) &&
+              m.id !== regenerateMessageId
+          )
+          .slice(-8)
+          .map((m) => ({
+            role: m.role,
+            content: m.content.slice(0, 3000),
+          }))
+      : [];
+
     setMessages((prev) => {
       const cleaned = prev.filter((m) => m.role !== "error");
       if (regenerateMessageId) {
@@ -320,7 +336,7 @@ export default function FloatingAIAssistant() {
             id: tempAstId,
             role: "assistant",
             content: "",
-            model: providers.find((p) => p.id === selectedModelId)?.model,
+            model: providers.find((p) => p.id === selectedModelId)?.label,
           },
         ];
       }
@@ -331,7 +347,7 @@ export default function FloatingAIAssistant() {
           id: tempAstId,
           role: "assistant",
           content: "",
-          model: providers.find((p) => p.id === selectedModelId)?.model,
+          model: providers.find((p) => p.id === selectedModelId)?.label,
         },
       ];
     });
@@ -341,18 +357,28 @@ export default function FloatingAIAssistant() {
     abortRef.current = controller;
 
     try {
-      const res = await fetch("/api/assistant/chat", {
+      const endpoint = isGuestSession ? "/api/assistant/guest" : "/api/assistant/chat";
+      const payloadBody = isGuestSession
+        ? {
+            message: text,
+            history: guestHistory,
+            currentPath: pathname,
+            modelSelection: selectedModelId || undefined,
+          }
+        : {
+            conversationId: conversationId ?? undefined,
+            message: text,
+            currentPath: pathname,
+            modelSelection: selectedModelId || undefined,
+            regenerateFromMessageId: regenerateMessageId,
+            temporaryMode: forceTempMode ?? temporaryMode,
+          };
+
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({
-          conversationId: conversationId ?? undefined,
-          message: text,
-          currentPath: pathname,
-          modelSelection: selectedModelId || undefined,
-          regenerateFromMessageId: regenerateMessageId,
-          temporaryMode: forceTempMode ?? temporaryMode,
-        }),
+        body: JSON.stringify(payloadBody),
       });
 
       if (!res.ok || !res.body) {

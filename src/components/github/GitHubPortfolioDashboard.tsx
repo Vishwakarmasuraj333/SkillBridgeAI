@@ -414,8 +414,7 @@ export function GitHubPortfolioDashboard() {
             <span>GitHub Portfolio Intelligence</span>
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Dynamic repository discovery, deterministic rubric auditing (v2.0.0), redacted security scanning, and portfolio analytics for{" "}
-            <strong className="text-foreground">@{username}</strong>.
+            Repository quality scoring, security hygiene checks, and portfolio analytics.
           </p>
         </div>
 

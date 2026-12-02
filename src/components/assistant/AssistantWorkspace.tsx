@@ -801,7 +801,7 @@ export function AssistantWorkspace({
                   : "bg-amber-500/10 text-amber-500 border-amber-500/20"
               }`}
             >
-              {geminiConfigured ? "GEMINI READY" : "API KEY UNCONFIGURED"}
+              {geminiConfigured ? "SKILLBRIDGE AI READY" : "AI UNCONFIGURED"}
             </span>
             {activeId && messages.length > 0 && (
               <button
@@ -817,12 +817,12 @@ export function AssistantWorkspace({
           </div>
         </div>
 
-        {/* Unconfigured Gemini Notice */}
+        {/* Unconfigured AI Notice */}
         {!geminiConfigured && (
           <div className="mx-4 mt-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-500 flex items-start gap-2.5">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <div>
-              <strong>Gemini API is not configured.</strong> Set{" "}
+              <strong>SkillBridge AI provider is not configured.</strong> Set{" "}
               <code className="font-mono">GEMINI_API_KEY</code> in <code className="font-mono">.env</code> and restart the server to enable live streaming responses.{" "}
               <Link href="/dashboard/settings/integrations" className="underline font-semibold">
                 Check Integrations →
@@ -1040,12 +1040,9 @@ export function AssistantWorkspace({
                               >
                                 <ThumbsDown className="h-3.5 w-3.5" />
                               </button>
-                              {msg.model && (
-                                <span className="ml-auto text-[10px] font-mono">
-                                  {msg.model}
-                                  {msg.tokenUsage?.totalTokenCount ? ` • ${msg.tokenUsage.totalTokenCount} tok` : ""}
-                                </span>
-                              )}
+                              <span className="ml-auto text-[10px] font-medium text-muted-foreground">
+                                SkillBridge AI
+                              </span>
                             </div>
                           )}
                         </div>

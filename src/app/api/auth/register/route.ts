@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { hashPassword, signToken } from "@/lib/auth";
+import { isSecureCookieRequest } from "@/lib/security/http-utils";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { logError, logWarn } from "@/lib/logger";
 
@@ -102,7 +103,7 @@ export async function POST(req: Request) {
     const cookieStore = await cookies();
     cookieStore.set("token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isSecureCookieRequest(req),
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,

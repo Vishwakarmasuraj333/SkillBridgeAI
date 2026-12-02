@@ -29,14 +29,16 @@ export function getAvailableProvidersFromEnv(
     const primary = env.GEMINI_MODEL?.trim() || "gemini-3-flash-preview";
     const fallback = env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.1-flash-lite";
     const seen = new Set<string>();
-    for (const model of [primary, fallback]) {
+    const models = [primary, fallback];
+    for (let idx = 0; idx < models.length; idx++) {
+      const model = models[idx];
       if (!model || seen.has(model)) continue;
       seen.add(model);
       available.push({
         id: `gemini:${model}`,
         provider: "gemini",
         model,
-        label: `Gemini (${model})`,
+        label: idx === 0 ? "SkillBridge AI Pro" : "SkillBridge AI Fast",
         supportsStreaming: true,
       });
     }
@@ -49,7 +51,7 @@ export function getAvailableProvidersFromEnv(
       id: `openai:${openaiModel}`,
       provider: "openai",
       model: openaiModel,
-      label: `OpenAI (${openaiModel})`,
+      label: "SkillBridge AI Edge",
       supportsStreaming: true,
     });
   }

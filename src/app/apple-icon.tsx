@@ -16,30 +16,28 @@ export default function AppleIcon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#101713",
-          borderRadius: 40,
-          border: "4px solid #087F5B",
+          background: "linear-gradient(135deg, #0F241B 0%, #07110D 100%)",
+          borderRadius: 42,
+          border: "4px solid rgba(52, 211, 153, 0.55)",
         }}
       >
-        <svg width="120" height="120" viewBox="0 0 64 64" fill="none">
+        <svg width="132" height="132" viewBox="0 0 64 64" fill="none">
           <path
-            d="M14 46L28 32L37 39L50 18"
+            d="M14 45.5C20.5 31 31.5 23.2 48.5 19.8"
             stroke="#10B981"
-            strokeWidth="5"
+            strokeWidth="5.2"
             strokeLinecap="round"
-            strokeLinejoin="round"
           />
           <path
-            d="M41 18H50V27"
-            stroke="#10B981"
-            strokeWidth="5"
+            d="M16 47C28 47 38.5 39.5 47 28.5"
+            stroke="#2DD4BF"
+            strokeWidth="3.5"
             strokeLinecap="round"
-            strokeLinejoin="round"
           />
-          <circle cx="14" cy="46" r="4.5" fill="#F7F8F5" stroke="#087F5B" strokeWidth="2.5" />
-          <circle cx="28" cy="32" r="4.5" fill="#F7F8F5" stroke="#087F5B" strokeWidth="2.5" />
-          <circle cx="37" cy="39" r="4.5" fill="#F7F8F5" stroke="#087F5B" strokeWidth="2.5" />
-          <circle cx="50" cy="18" r="5" fill="#10B981" />
+          <line x1="25.5" y1="35.5" x2="25.5" y2="45.5" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="36.5" y1="27" x2="36.5" y2="39.5" stroke="#2DD4BF" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="15" cy="46" r="4.4" fill="#064E3B" stroke="#34D399" strokeWidth="2.5" />
+          <circle cx="48.5" cy="19.8" r="4.8" fill="#10B981" stroke="#ECFDF5" strokeWidth="2" />
         </svg>
       </div>
     ),

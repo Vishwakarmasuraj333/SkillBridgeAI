@@ -1,10 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#101713"/>
-  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#10B981" stroke-opacity="0.35" stroke-width="2"/>
-  <path d="M16 44L28 32L36 38L48 20" stroke="#10B981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M40 20H48V28" stroke="#10B981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="16" cy="44" r="4" fill="#F7F8F5" stroke="#087F5B" stroke-width="2.5"/>
-  <circle cx="28" cy="32" r="4" fill="#F7F8F5" stroke="#087F5B" stroke-width="2.5"/>
-  <circle cx="36" cy="38" r="4" fill="#F7F8F5" stroke="#087F5B" stroke-width="2.5"/>
-  <circle cx="48" cy="20" r="4.5" fill="#10B981"/>
+  <defs>
+    <linearGradient id="bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F241B"/>
+      <stop offset="100%" stop-color="#07110D"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.75"/>
+      <stop offset="50%" stop-color="#10B981" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#0D9488" stop-opacity="0.75"/>
+    </linearGradient>
+    <linearGradient id="archA" x1="14" y1="45" x2="48" y2="17" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="55%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#6EE7B7"/>
+    </linearGradient>
+    <linearGradient id="archB" x1="18" y1="46" x2="50" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#A7F3D0"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#bg)"/>
+  <rect x="3" y="3" width="58" height="58" rx="16" stroke="url(#rim)" stroke-width="2"/>
+  <path d="M15 44.5C21 31.2 31.5 23.8 47.5 20.5" stroke="url(#archA)" stroke-width="4.8" stroke-linecap="round"/>
+  <path d="M16.5 46C28 46 38 39 46 28.5" stroke="url(#archB)" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.92"/>
+  <line x1="26" y1="35" x2="26" y2="44.5" stroke="#10B981" stroke-opacity="0.55" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="36.5" y1="27" x2="36.5" y2="39.5" stroke="#2DD4BF" stroke-opacity="0.65" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="15.5" cy="45" r="4" fill="#064E3B" stroke="#34D399" stroke-width="2.4"/>
+  <circle cx="47.5" cy="20.5" r="4.5" fill="#10B981" stroke="#ECFDF5" stroke-width="2"/>
+  <path d="M48 12.2L49.4 15.6L52.8 17L49.4 18.4L48 21.8L46.6 18.4L43.2 17L46.6 15.6Z" fill="#A7F3D0"/>
 </svg>
