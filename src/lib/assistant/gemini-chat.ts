@@ -51,10 +51,10 @@ export function getGeminiChatConfig() {
       new Set([
         primaryModel,
         fallbackModel,
-        "gemini-3-flash-preview",
-        "gemini-3.1-flash-lite-preview",
         "gemini-flash-lite-latest",
         "gemini-flash-latest",
+        "gemini-3-flash-preview",
+        "gemini-3.1-flash-lite-preview",
       ])
     ),
   };
@@ -199,6 +199,12 @@ export async function* streamAssistantChat(params: {
 
     const timeoutController = new AbortController();
     const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
+    let receivedFirstDelta = false;
+    const connectTimer = setTimeout(() => {
+      if (!receivedFirstDelta) {
+        timeoutController.abort();
+      }
+    }, Math.min(timeoutMs, 9500));
     const abortForwarder = () => timeoutController.abort();
     params.signal?.addEventListener("abort", abortForwarder, { once: true });
 
@@ -228,15 +234,21 @@ export async function* streamAssistantChat(params: {
         }
         const text = chunk.text || "";
         if (text.length > 0) {
+          if (!receivedFirstDelta) {
+            receivedFirstDelta = true;
+            clearTimeout(connectTimer);
+          }
           yield { type: "delta", text, model: modelName };
         }
       }
 
+      clearTimeout(connectTimer);
       clearTimeout(timer);
       params.signal?.removeEventListener("abort", abortForwarder);
       yield { type: "done", model: modelName, usage: latestUsage };
       return;
     } catch (err) {
+      clearTimeout(connectTimer);
       clearTimeout(timer);
       params.signal?.removeEventListener("abort", abortForwarder);
 

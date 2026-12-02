@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Plus,
   Search,
@@ -98,7 +97,6 @@ export function AssistantWorkspace({
   geminiConfigured: boolean;
   initialConversationId?: string;
 }) {
-  const router = useRouter();
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(initialConversationId || null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -235,14 +233,18 @@ export function AssistantWorkspace({
     setErrorBanner("");
     setSelectedToolAction(null);
     setMobileSidebarOpen(false);
-    router.push("/dashboard/assistant");
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", "/dashboard/assistant");
+    }
   };
 
   const handleSelectConversation = (id: string) => {
     if (streaming) return;
     setMobileSidebarOpen(false);
     loadConversation(id);
-    router.push(`/dashboard/assistant/${id}`);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `/dashboard/assistant/${id}`);
+    }
   };
 
   const handleAttachFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -388,7 +390,9 @@ export function AssistantWorkspace({
       if (!targetConversationId) {
         targetConversationId = await createConversation();
         setActiveId(targetConversationId);
-        router.replace(`/dashboard/assistant/${targetConversationId}`);
+        if (typeof window !== "undefined") {
+          window.history.replaceState(null, "", `/dashboard/assistant/${targetConversationId}`);
+        }
       }
 
       if (!overrideText) {
@@ -971,12 +975,25 @@ export function AssistantWorkspace({
                           <SkillBridgeMark className="h-5 w-5 text-primary" />
                         </div>
                         <div className="flex-1 min-w-0 space-y-2">
-                          {msg.status === "STREAMING" && !msg.content && (
+                          {streaming && msg.status === "STREAMING" && !msg.content && (
                             <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-card border border-border text-xs text-muted-foreground">
                               <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
                               <span className="h-2 w-2 rounded-full bg-primary animate-pulse [animation-delay:150ms]" />
                               <span className="h-2 w-2 rounded-full bg-primary animate-pulse [animation-delay:300ms]" />
                               <span className="ml-1">Thinking...</span>
+                            </div>
+                          )}
+
+                          {!streaming && msg.status === "STREAMING" && !msg.content && (
+                            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 flex items-center justify-between gap-2">
+                              <span>Response was interrupted before arriving.</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRegenerate(msg.id)}
+                                className="px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-semibold cursor-pointer shrink-0"
+                              >
+                                Retry
+                              </button>
                             </div>
                           )}
 

@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 
-const GEMINI_TIMEOUT_MS = 35000;
+const GEMINI_TIMEOUT_MS = 15000;
 const HEALTH_CACHE_TTL_MS = 60_000;
 
 interface HealthCacheEntry {
@@ -15,12 +15,12 @@ function getCandidateModels(): string[] {
   const configured = process.env.GEMINI_MODEL?.trim();
   const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim();
   const candidates = [
-    configured || "gemini-3-flash-preview",
-    fallback || "gemini-3.1-flash-lite",
-    "gemini-3-flash-preview",
-    "gemini-3.1-flash-lite-preview",
+    configured || "gemini-flash-lite-latest",
+    fallback || "gemini-3-flash-preview",
     "gemini-flash-lite-latest",
     "gemini-flash-latest",
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite-preview",
   ];
   return Array.from(new Set(candidates));
 }
@@ -186,7 +186,9 @@ export async function generateGeminiContent(
   const models = getCandidateModels();
   let lastError: unknown = null;
 
-  for (const modelName of models) {
+  for (let i = 0; i < models.length; i++) {
+    const modelName = models[i];
+    const hasMoreModels = i < models.length - 1;
     try {
       const response = await executeWithBackoff(
         () =>
@@ -206,7 +208,7 @@ export async function generateGeminiContent(
               )
             ),
           ]),
-        2
+        hasMoreModels ? 1 : 2
       );
 
       const text = response.text?.trim() || "";
@@ -242,7 +244,10 @@ export async function extractTextFromFileWithGemini(
     "Extract all readable resume text from this file. Return only clean plain text. Do not summarize. Preserve name, email, phone, links, skills, education, experience, projects, certifications, and dates.";
 
   let lastError: unknown = null;
-  for (const modelName of getCandidateModels()) {
+  const ocrModels = getCandidateModels();
+  for (let i = 0; i < ocrModels.length; i++) {
+    const modelName = ocrModels[i];
+    const hasMoreModels = i < ocrModels.length - 1;
     try {
       const response = await executeWithBackoff(
         () =>
@@ -266,7 +271,7 @@ export async function extractTextFromFileWithGemini(
               )
             ),
           ]),
-        2
+        hasMoreModels ? 1 : 2
       );
 
       const text = response.text?.trim() || "";
