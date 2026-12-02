@@ -16,6 +16,8 @@ export type {
 
 export interface PortfolioApiResponse {
   username: string;
+  savedDefaultUsername?: string;
+  requiresUsername?: boolean;
   fetchedAt: string | null;
   pagesFetched: number;
   includePrivateRequested: boolean;

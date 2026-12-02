@@ -156,7 +156,7 @@ export async function PATCH(
       });
 
       return { updatedTask, timeline, nextPhaseStatus };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     return NextResponse.json({
       success: true,

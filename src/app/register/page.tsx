@@ -72,7 +72,7 @@ function RegisterForm() {
       </div>
       <div className="relative z-10 w-full max-w-md space-y-8">
         <div className="flex flex-col items-center">
-          <Link href="/" className="hover:opacity-90">
+          <Link href="/" className="rounded-xl">
             <SkillBridgeLogo size="lg" />
           </Link>
           <h1 className="mt-6 text-center text-3xl font-extrabold text-foreground">

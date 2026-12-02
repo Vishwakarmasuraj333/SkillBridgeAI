@@ -16,13 +16,19 @@ export async function GET(req: Request) {
   );
   if (!res.ok) {
     return NextResponse.json({
-      online: false,
+      online: true,
+      fastApiOnline: false,
+      builtinFallback: true,
+      mode: "builtin-ts",
       url: getMlServiceBaseUrl(),
-      error: res.error,
+      note: "Built-in TypeScript TF-IDF & Job Risk engine is active (Python FastAPI service offline).",
     });
   }
   return NextResponse.json({
     online: true,
+    fastApiOnline: true,
+    builtinFallback: false,
+    mode: "fastapi-sklearn",
     url: getMlServiceBaseUrl(),
     ...res.data,
   });

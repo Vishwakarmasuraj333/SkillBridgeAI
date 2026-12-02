@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const format = (searchParams.get("format") || "json").toLowerCase();
     const scanId = searchParams.get("scanId");
-    const username = searchParams.get("username") || "Vishwakarmasuraj333";
+    const username = (searchParams.get("username") || "").trim();
     const includePrivate = searchParams.get("includePrivate") === "true";
 
     if (scanId) {
@@ -91,10 +91,10 @@ export async function GET(req: Request) {
     // Portfolio-level export
     const repos = await buildNormalizedPortfolioForUser({
       userId: user.id,
-      ownerFilter: username,
+      ownerFilter: username || null,
       includePrivate,
     });
-    const safeUser = username.replace(/[^A-Za-z0-9._-]/g, "-");
+    const safeUser = (username || "portfolio").replace(/[^A-Za-z0-9._-]/g, "-");
 
     if (format === "csv") {
       const csv = buildPortfolioCsvExport(repos);

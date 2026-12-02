@@ -45,7 +45,14 @@ interface ExperimentMetadata {
 }
 
 export default function MlInsightsPage() {
-  const [mlHealth, setMlHealth] = useState<{ online: boolean; url: string; error?: string } | null>(null);
+  const [mlHealth, setMlHealth] = useState<{
+    online: boolean;
+    fastApiOnline?: boolean;
+    mode?: string;
+    url: string;
+    note?: string;
+    error?: string;
+  } | null>(null);
   const [experiment, setExperiment] = useState<ExperimentMetadata | null>(null);
   const [expSource, setExpSource] = useState("");
 
@@ -178,12 +185,16 @@ export default function MlInsightsPage() {
           <Activity className="h-5 w-5 text-primary" />
           <div>
             <p className="text-sm font-semibold">
-              Python FastAPI ML Service ({mlHealth?.url || "http://127.0.0.1:8001"})
+              {mlHealth?.fastApiOnline
+                ? `Python FastAPI ML Service (${mlHealth.url})`
+                : "ML Inference Engine (Built-in TypeScript TF-IDF + FastAPI Bridge)"}
             </p>
             <p className="text-xs text-muted-foreground">
-              {mlHealth?.online
+              {mlHealth?.fastApiOnline
                 ? "Online and serving live scikit-learn inference."
-                : mlHealth?.error || "Offline. Start ml-service uvicorn server to run live predictions."}
+                : mlHealth?.online
+                  ? mlHealth.note || "Built-in TypeScript TF-IDF & Job Risk engine active."
+                  : mlHealth?.error || "Checking ML inference runtime..."}
             </p>
           </div>
         </div>
@@ -194,7 +205,11 @@ export default function MlInsightsPage() {
               : "bg-amber-500/10 text-amber-500 border border-amber-500/20"
           }`}
         >
-          {mlHealth?.online ? "ONLINE" : "OFFLINE"}
+          {mlHealth?.fastApiOnline
+            ? "FASTAPI ONLINE"
+            : mlHealth?.online
+              ? "LIVE (TS ENGINE)"
+              : "CHECKING"}
         </span>
       </div>
 
@@ -224,14 +239,40 @@ export default function MlInsightsPage() {
             placeholder="Paste job posting text to classify..."
             className="w-full p-3.5 rounded-xl border border-input bg-background text-sm"
           />
-          <button
-            type="submit"
-            disabled={riskLoading}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold cursor-pointer disabled:opacity-50"
-          >
-            {riskLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>Classify Job Posting</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={riskLoading}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {riskLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>Classify Job Posting</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setJobTitle("URGENT WORK FROM HOME EARN $5000 WEEKLY");
+                setJobDesc(
+                  "No interview required! Immediate start. Pay $49 registration fee via gift card on Telegram to activate daily payout."
+                );
+              }}
+              className="px-3 py-2 rounded-xl border border-border bg-secondary hover:bg-muted text-xs font-medium cursor-pointer"
+            >
+              Test Suspicious Sample
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setJobTitle("Full Stack Software Engineer");
+                setJobDesc(
+                  "Build and maintain TypeScript Next.js applications and REST APIs with automated tests and MySQL schemas. 2+ years React, SQL, and Git experience."
+                );
+              }}
+              className="px-3 py-2 rounded-xl border border-border bg-secondary hover:bg-muted text-xs font-medium cursor-pointer"
+            >
+              Test Legitimate Sample
+            </button>
+          </div>
 
           {riskError && <p className="text-xs text-destructive">{riskError}</p>}
           {riskResult && (
@@ -272,14 +313,30 @@ export default function MlInsightsPage() {
             placeholder="Paste job description excerpt..."
             className="w-full p-3.5 rounded-xl border border-input bg-background text-sm"
           />
-          <button
-            type="submit"
-            disabled={matchLoading}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold cursor-pointer disabled:opacity-50"
-          >
-            {matchLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>Compute TF-IDF Similarity</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={matchLoading}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {matchLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>Compute TF-IDF Similarity</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setResumeText(
+                  "Full Stack Developer experienced with TypeScript, React, Next.js, Node.js, Prisma, MySQL, REST API, and Git."
+                );
+                setJdText(
+                  "Hiring a Full Stack Engineer proficient in TypeScript, React, Next.js, PostgreSQL or MySQL, Docker, and CI/CD pipelines."
+                );
+              }}
+              className="px-3 py-2 rounded-xl border border-border bg-secondary hover:bg-muted text-xs font-medium cursor-pointer"
+            >
+              Load Sample Pair
+            </button>
+          </div>
 
           {matchError && <p className="text-xs text-destructive">{matchError}</p>}
           {matchResult && (
@@ -289,6 +346,9 @@ export default function MlInsightsPage() {
               </p>
               <p>Matching skills: {matchResult.matchingSkills.join(", ") || "None"}</p>
               <p>Missing skills: {matchResult.missingSkills.join(", ") || "None"}</p>
+              {matchResult.topSharedTerms && matchResult.topSharedTerms.length > 0 && (
+                <p>Top shared terms: {matchResult.topSharedTerms.join(", ")}</p>
+              )}
               <p className="text-muted-foreground">{matchResult.methodology}</p>
             </div>
           )}

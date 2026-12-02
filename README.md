@@ -18,8 +18,15 @@ SkillBridge AI is a full-stack Next.js App Router, Prisma/MySQL, Google Gemini (
 
 - **Frontend:** Next.js `16.2.9` (App Router, Turbopack), React `19.2.4`, TypeScript strict mode, Tailwind CSS `v4`, Recharts, Lucide React
 - **Backend & ORM:** Next.js Node Route Handlers, Prisma `^6.2.1` (`6.19.3`), MySQL / MariaDB / TiDB, Zod validation
-- **AI & Parsing:** `@google/genai` (`gemini-2.5-flash` / `gemini-2.5-flash-lite`), `pdf-parse`, `mammoth`, `pdf-lib`
-- **ML Microservice:** Python `3.14` / FastAPI / scikit-learn / joblib / pytest
+- **AI & Parsing:** `@google/genai` (`gemini-3-flash-preview` / `gemini-3.1-flash-lite`), `pdf-parse`, `mammoth`, `pdf-lib`
+- **ML Microservice:** Python `3.13` / FastAPI / scikit-learn / joblib / pytest + built-in TypeScript TF-IDF & Job Risk fallback engine (`src/lib/ml-builtin.ts`)
+
+---
+
+## Contributors & Collaboration
+
+- **Suraj Vishwakarma** ([@Vishwakarmasuraj333](https://github.com/Vishwakarmasuraj333)) — Repository Owner & Lead Full-Stack / AI-ML Architect
+- **Mamta Yadav** ([@MamtaYdvTech1](https://github.com/MamtaYdvTech1)) — Collaborator & Co-Contributor
 
 ---
 

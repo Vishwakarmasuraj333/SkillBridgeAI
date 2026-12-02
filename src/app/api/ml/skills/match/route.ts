@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { fetchMlService } from "@/lib/ml-client";
+import { computeSkillMatchBuiltin } from "@/lib/ml-builtin";
 
 const skillMatchSchema = z.object({
   resumeText: z.string().trim().min(20).max(40000),
@@ -35,8 +36,15 @@ export async function POST(req: Request) {
   });
 
   if (!res.ok) {
+    if (res.status === 503) {
+      const fallbackMatch = computeSkillMatchBuiltin(
+        parsed.data.resumeText,
+        parsed.data.jobDescription
+      );
+      return NextResponse.json({ match: fallbackMatch });
+    }
     return NextResponse.json({ error: res.error, offline: true }, { status: res.status });
   }
 
-  return NextResponse.json({ match: res.data });
+  return NextResponse.json({ match: { ...res.data, engine: "fastapi-sklearn" } });
 }

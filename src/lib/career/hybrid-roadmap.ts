@@ -69,43 +69,49 @@ export interface HybridRoadmapOutput {
   aiProvider: string | null;
 }
 
+const clampStr = (max: number) =>
+  z.string().transform((v) => v.trim().slice(0, max));
+
 const aiRoadmapEnrichmentSchema = z.object({
-  executiveSummary: z.string().min(10).max(1600),
+  executiveSummary: z.string().min(5).transform((v) => v.trim().slice(0, 1600)),
   studyNotesBySkill: z
     .array(
       z.object({
         skillSlug: z.string().min(1),
-        learningObjective: z.string().min(5).max(400),
-        handsOnExercise: z.string().min(5).max(500),
+        learningObjective: clampStr(400),
+        handsOnExercise: clampStr(500),
       })
     )
-    .max(20)
-    .default([]),
+    .default([])
+    .transform((arr) => arr.slice(0, 20)),
   portfolioProjects: z
     .array(
       z.object({
-        title: z.string().min(3).max(160),
-        objective: z.string().min(10).max(500),
-        skillsPracticed: z.array(z.string()).min(1).max(10),
-        requiredFeatures: z.array(z.string()).min(1).max(8),
-        testingRequirements: z.array(z.string()).min(1).max(6),
-        deploymentAndDocs: z.array(z.string()).min(1).max(5),
-        competenceEvidence: z.string().min(5).max(300),
+        title: z.string().min(2).transform((v) => v.trim().slice(0, 160)),
+        objective: clampStr(500),
+        skillsPracticed: z.array(z.string()).default([]).transform((arr) => arr.slice(0, 10)),
+        requiredFeatures: z.array(z.string()).default([]).transform((arr) => arr.slice(0, 8)),
+        testingRequirements: z.array(z.string()).default([]).transform((arr) => arr.slice(0, 6)),
+        deploymentAndDocs: z.array(z.string()).default([]).transform((arr) => arr.slice(0, 5)),
+        competenceEvidence: clampStr(300),
       })
     )
-    .min(1)
-    .max(3),
+    .default([])
+    .transform((arr) => arr.slice(0, 3)),
   interviewFocusTopics: z
     .array(
       z.object({
-        topic: z.string().min(2).max(120),
-        reason: z.string().min(4).max(300),
-        samplePrompts: z.array(z.string()).min(1).max(4),
+        topic: z.string().min(2).transform((v) => v.trim().slice(0, 120)),
+        reason: clampStr(300),
+        samplePrompts: z.array(z.string()).default([]).transform((arr) => arr.slice(0, 4)),
       })
     )
-    .min(1)
-    .max(6),
-  practiceExercises: z.array(z.string()).min(1).max(6).default([]),
+    .default([])
+    .transform((arr) => arr.slice(0, 6)),
+  practiceExercises: z
+    .array(z.string())
+    .default([])
+    .transform((arr) => arr.slice(0, 6)),
 });
 
 function pickVerifiedResourcesForSkill(skillSlug: string | null): VerifiedResourceLink[] {
@@ -392,13 +398,31 @@ Rules:
 - Never invent fake course titles, certifications, or URLs.
 - Tailor explanations strictly to the provided gaps and constraints.`;
 
-    const aiRes = await generateJSONWithAI(prompt, systemInstruction);
-    aiModel = aiRes.model;
-    aiProvider = aiRes.provider;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const activeInstruction =
+          attempt === 0
+            ? systemInstruction
+            : `${systemInstruction}\nCRITICAL: Previous output was not valid JSON. Return strictly valid RFC 8259 JSON with no markdown fences.`;
+        const aiRes = await generateJSONWithAI(prompt, activeInstruction);
+        aiModel = aiRes.model;
+        aiProvider = aiRes.provider;
 
-    if (!aiRes.isMock) {
-      aiData = aiRoadmapEnrichmentSchema.parse(parseJSONSafely(aiRes.text));
-      aiUsed = true;
+        if (!aiRes.isMock) {
+          aiData = aiRoadmapEnrichmentSchema.parse(parseJSONSafely(aiRes.text));
+          aiUsed = true;
+        }
+        break;
+      } catch (aiErr) {
+        if (attempt === 1) {
+          console.warn(
+            "[CareerRoadmap] Gemini enrichment fallback to deterministic skeleton:",
+            aiErr instanceof Error ? aiErr.message : String(aiErr)
+          );
+          aiData = null;
+          aiUsed = false;
+        }
+      }
     }
   }
 
@@ -450,10 +474,12 @@ Rules:
   }
 
   const projectSuggestions: GeneratedProjectSpec[] =
-    aiData?.portfolioProjects?.map((p) => ({
-      ...p,
-      outcome: p.competenceEvidence,
-    })) ?? [
+    aiData?.portfolioProjects && aiData.portfolioProjects.length > 0
+      ? aiData.portfolioProjects.map((p) => ({
+          ...p,
+          outcome: p.competenceEvidence,
+        }))
+      : [
       {
         title: `Verified ${report.targetRole} Capstone`,
         objective: `Demonstrate ${prioritySkills
@@ -481,18 +507,22 @@ Rules:
 
   const interviewPrepPlan = {
     focusTopics:
-      aiData?.interviewFocusTopics ??
-      prioritySkills.slice(0, 4).map((s) => ({
-        topic: s.canonicalName,
-        reason: s.priorityExplanation,
-        samplePrompts: [
-          `Explain key trade-offs and common failure modes when using ${s.canonicalName} in production.`,
-        ],
-      })),
-    practiceExercises: aiData?.practiceExercises ?? [
-      "Walk through your capstone architecture and defend database indexing & auth decisions.",
-      "Debug an intentionally broken edge-case test live and explain your root-cause process.",
-    ],
+      aiData?.interviewFocusTopics && aiData.interviewFocusTopics.length > 0
+        ? aiData.interviewFocusTopics
+        : prioritySkills.slice(0, 4).map((s) => ({
+            topic: s.canonicalName,
+            reason: s.priorityExplanation,
+            samplePrompts: [
+              `Explain key trade-offs and common failure modes when using ${s.canonicalName} in production.`,
+            ],
+          })),
+    practiceExercises:
+      aiData?.practiceExercises && aiData.practiceExercises.length > 0
+        ? aiData.practiceExercises
+        : [
+            "Walk through your capstone architecture and defend database indexing & auth decisions.",
+            "Debug an intentionally broken edge-case test live and explain your root-cause process.",
+          ],
     mockInterviewAdvice:
       "Use SkillBridge Interview Coach for topic-specific practice targeting skills marked 'Needs assessment' or scoring < 70%.",
   };

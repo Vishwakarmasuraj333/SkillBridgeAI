@@ -301,7 +301,7 @@ export async function POST(req: Request) {
           versions: { orderBy: { versionNumber: "desc" } },
         },
       });
-    });
+    }, { maxWait: 10000, timeout: 30000 });
 
     return NextResponse.json(
       {

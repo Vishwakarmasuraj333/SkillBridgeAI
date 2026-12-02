@@ -213,7 +213,7 @@ export async function POST(
           events: { orderBy: { createdAt: "desc" }, take: 30 },
         },
       });
-    });
+    }, { maxWait: 10000, timeout: 30000 });
 
     return NextResponse.json({
       success: true,

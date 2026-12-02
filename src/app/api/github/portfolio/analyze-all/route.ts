@@ -11,7 +11,7 @@ import { upsertGitHubSnapshots } from "@/lib/github/persistence";
 import { createAndStartScanJob } from "@/lib/github/scan-queue";
 
 const bulkScanSchema = z.object({
-  username: z.string().trim().min(1).max(40).default("Vishwakarmasuraj333"),
+  username: z.string().trim().min(1, "GitHub username is required.").max(40),
   includePrivate: z.boolean().optional().default(false),
   forceRescan: z.boolean().optional().default(false),
   repoKeys: z.array(z.string()).optional(),

@@ -24,8 +24,6 @@ import {
 } from "@/lib/github/portfolio";
 import type { CanonicalFindingSeverity } from "@/lib/github/rubric";
 
-const DEFAULT_GITHUB_USERNAME = "Vishwakarmasuraj333";
-
 export async function GET(req: Request) {
   try {
     const user = await getAuthenticatedUser(req);
@@ -34,9 +32,85 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
-    const username = (searchParams.get("username") || DEFAULT_GITHUB_USERNAME).trim();
+    const requestedUsername = (searchParams.get("username") || "").trim();
     const includePrivate = searchParams.get("includePrivate") === "true";
     const refresh = searchParams.get("refresh") === "true";
+
+    const profile = await prisma.careerProfile.findUnique({
+      where: { userId: user.id },
+      select: { learningPreferences: true },
+    });
+    const prefs = (profile?.learningPreferences as Record<string, unknown> | null) || null;
+    const savedDefaultUsername =
+      typeof prefs?.githubUsername === "string" ? prefs.githubUsername.trim() : "";
+
+    const username = requestedUsername || savedDefaultUsername;
+
+    const rawDateRange = searchParams.get("dateRangeDays") || "90";
+    const dateRangeDays: 7 | 30 | 90 | 365 | "ALL" =
+      rawDateRange === "7"
+        ? 7
+        : rawDateRange === "30"
+        ? 30
+        : rawDateRange === "365"
+        ? 365
+        : rawDateRange === "ALL"
+        ? "ALL"
+        : 90;
+
+    const activityGranularity =
+      searchParams.get("activityGranularity") === "daily" ? "daily" : "weekly";
+
+    if (!username) {
+      const emptySummary = computePortfolioSummary([], dateRangeDays);
+      const emptyCharts = buildPortfolioCharts([], {
+        activityDays: dateRangeDays,
+        activityGranularity,
+      });
+      const userScans = await prisma.repositoryScan.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 12,
+        select: {
+          id: true,
+          owner: true,
+          repo: true,
+          overallScore: true,
+          status: true,
+          primaryLanguage: true,
+          createdAt: true,
+        },
+      });
+
+      return NextResponse.json({
+        username: "",
+        savedDefaultUsername: "",
+        requiresUsername: true,
+        fetchedAt: null,
+        pagesFetched: 0,
+        includePrivateRequested: includePrivate,
+        privateAccessActive: false,
+        privateAccessReason: null,
+        hasServerToken: hasServerGitHubToken(),
+        rateLimit: getLastRateLimitInfo(),
+        apiWarning: null,
+        summary: emptySummary,
+        charts: emptyCharts,
+        allRepoOptions: userScans.map((s) => ({
+          key: `${s.owner}/${s.repo}`.toLowerCase(),
+          owner: s.owner,
+          repo: s.repo,
+          fullName: `${s.owner}/${s.repo}`,
+          scanId: s.id,
+          scanStatus: s.status as RepoScanStatus,
+          overallScore: s.overallScore,
+          primaryLanguage: s.primaryLanguage,
+        })),
+        repositories: [],
+        pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 },
+        latestJob: null,
+      });
+    }
 
     if (refresh) {
       clearGitHubApiCache();
@@ -60,7 +134,9 @@ export async function GET(req: Request) {
       privateAccessActive = discovered.privateAccessActive;
       privateAccessReason = discovered.privateAccessReason;
 
-      await upsertGitHubSnapshots(user.id, discovered.repositories, discovered.fetchedAt);
+      await upsertGitHubSnapshots(user.id, discovered.repositories, discovered.fetchedAt, {
+        forceUpdate: refresh,
+      });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to reach GitHub API.";
@@ -97,21 +173,6 @@ export async function GET(req: Request) {
         { status: rateLimited ? 429 : 502 }
       );
     }
-
-    const rawDateRange = searchParams.get("dateRangeDays") || "90";
-    const dateRangeDays: 7 | 30 | 90 | 365 | "ALL" =
-      rawDateRange === "7"
-        ? 7
-        : rawDateRange === "30"
-        ? 30
-        : rawDateRange === "365"
-        ? 365
-        : rawDateRange === "ALL"
-        ? "ALL"
-        : 90;
-
-    const activityGranularity =
-      searchParams.get("activityGranularity") === "daily" ? "daily" : "weekly";
 
     const minScoreRaw = searchParams.get("minScore");
     const maxScoreRaw = searchParams.get("maxScore");
@@ -158,6 +219,8 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       username,
+      savedDefaultUsername,
+      requiresUsername: false,
       fetchedAt,
       pagesFetched,
       includePrivateRequested: includePrivate,

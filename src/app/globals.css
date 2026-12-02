@@ -180,51 +180,224 @@ body {
   will-change: transform;
 }
 
-/* Reusable Button, Link & Card Interaction Tokens */
+/* Reusable Button, Link, Logo & Card Interaction Tokens */
+.sb-logo-interactive {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.75rem;
+  transition: opacity 180ms ease;
+}
+
+.sb-logo-mark {
+  /* Establish identity transforms to avoid stacking-context shifts on hover */
+  translate: 0px 0px;
+  rotate: 0deg;
+  scale: 1;
+  transition: filter 220ms ease-out, scale 260ms ease-out, rotate 260ms ease-out, translate 260ms ease-out;
+  transition-timing-function: ease-out;
+}
+
+.sb-logo-sheen {
+  translate: -46px 0px;
+  opacity: 0;
+  transition: translate 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out;
+}
+
+.sb-logo-spark {
+  transform-origin: center;
+  transform-box: fill-box;
+  rotate: 0deg;
+  scale: 1;
+  transition: scale 300ms ease-out, rotate 360ms ease-out, opacity 200ms ease-out;
+}
+
+.sb-logo-bridge {
+  opacity: 0.9;
+  transition: opacity 220ms ease-out;
+}
+
+.sb-logo-ai-accent {
+  transition: color 180ms ease-out, filter 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sb-logo-mark {
+    transition-timing-function: linear(0, 0.42 14%, 1.1 35%, 0.97 58%, 1.01 78%, 1);
+  }
+
+  .sb-logo-interactive:hover .sb-logo-mark,
+  a:hover .sb-logo-mark,
+  a:focus-visible .sb-logo-mark {
+    translate: 0px -1.5px;
+    scale: 1.08;
+    rotate: -2deg;
+  }
+
+  .sb-logo-interactive:active .sb-logo-mark,
+  a:active .sb-logo-mark {
+    translate: 0px 0px;
+    scale: 0.96;
+    rotate: 0deg;
+  }
+
+  .sb-logo-interactive:hover .sb-logo-sheen,
+  a:hover .sb-logo-sheen,
+  a:focus-visible .sb-logo-sheen {
+    translate: 46px 0px;
+    opacity: 1;
+  }
+
+  .sb-logo-interactive:hover .sb-logo-spark,
+  a:hover .sb-logo-spark,
+  a:focus-visible .sb-logo-spark {
+    scale: 1.24;
+    rotate: 22deg;
+  }
+}
+
+.sb-logo-interactive:hover .sb-logo-mark,
+a:hover .sb-logo-mark,
+a:focus-visible .sb-logo-mark {
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--primary) 42%, transparent));
+}
+
+.sb-logo-interactive:hover .sb-logo-bridge,
+a:hover .sb-logo-bridge {
+  opacity: 1;
+}
+
+.sb-logo-interactive:hover .sb-logo-ai-accent,
+a:hover .sb-logo-ai-accent {
+  filter: brightness(1.15);
+}
+
 .sb-cta-primary {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+  translate: 0px 0px;
+  scale: 1;
+  transition:
+    translate 220ms ease-out,
+    scale 180ms ease-out,
     background-color 180ms ease,
-    box-shadow 200ms ease,
+    box-shadow 220ms ease,
     filter 180ms ease;
 }
-.sb-cta-primary:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.06);
-  box-shadow: 0 12px 30px -10px color-mix(in srgb, var(--primary) 50%, transparent);
+
+@media (prefers-reduced-motion: no-preference) {
+  .sb-cta-primary {
+    transition-timing-function: linear(0, 0.42 15%, 1.08 36%, 0.98 60%, 1);
+  }
+  .sb-cta-primary:hover {
+    translate: 0px -2px;
+    scale: 1.015;
+  }
+  .sb-cta-primary:active {
+    translate: 0px 0px;
+    scale: 0.98;
+  }
 }
-.sb-cta-primary:active {
-  transform: translateY(0) scale(0.99);
+
+.sb-cta-primary:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 14px 32px -10px color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
 .sb-cta-secondary {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+  translate: 0px 0px;
+  scale: 1;
+  transition:
+    translate 220ms ease-out,
+    scale 180ms ease-out,
     border-color 180ms ease,
-    background-color 180ms ease;
+    background-color 180ms ease,
+    box-shadow 220ms ease;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sb-cta-secondary {
+    transition-timing-function: linear(0, 0.42 15%, 1.08 36%, 0.98 60%, 1);
+  }
+  .sb-cta-secondary:hover {
+    translate: 0px -2px;
+    scale: 1.01;
+  }
+  .sb-cta-secondary:active {
+    translate: 0px 0px;
+    scale: 0.98;
+  }
+}
+
 .sb-cta-secondary:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
   background-color: color-mix(in srgb, var(--primary) 8%, var(--card));
-}
-.sb-cta-secondary:active {
-  transform: translateY(0) scale(0.99);
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--primary) 28%, transparent);
 }
 
 .sb-card-interactive {
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+  translate: 0px 0px;
+  scale: 1;
+  transition:
+    translate 240ms ease-out,
+    scale 240ms ease-out,
     border-color 200ms ease,
     background-color 200ms ease,
-    box-shadow 220ms ease;
+    box-shadow 240ms ease;
 }
-.sb-card-interactive:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--primary) 48%, var(--border));
+
+@media (prefers-reduced-motion: no-preference) {
+  .sb-card-interactive:hover,
+  .sb-card-interactive:focus-within {
+    translate: 0px -3px;
+  }
+  .sb-card-interactive:active {
+    scale: 0.992;
+  }
+}
+
+.sb-card-interactive:hover,
+.sb-card-interactive:focus-within {
+  border-color: color-mix(in srgb, var(--primary) 52%, var(--border));
   background-color: color-mix(in srgb, var(--card) 93%, var(--primary) 7%);
-  box-shadow: 0 14px 32px -16px color-mix(in srgb, var(--primary) 26%, rgba(0, 0, 0, 0.45));
+  box-shadow: 0 16px 36px -16px color-mix(in srgb, var(--primary) 28%, rgba(0, 0, 0, 0.45));
+}
+
+.sb-nav-item {
+  translate: 0px 0px;
+  scale: 1;
+  transition:
+    translate 180ms ease-out,
+    scale 160ms ease-out,
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sb-nav-item:hover {
+    translate: 3px 0px;
+  }
+  .sb-nav-item:active {
+    scale: 0.98;
+  }
+}
+
+.sb-footer-link {
+  position: relative;
+  display: inline-block;
+  translate: 0px 0px;
+  transition: color 160ms ease, translate 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sb-footer-link:hover {
+    translate: 3px 0px;
+  }
 }
 
 :root.light-theme .sb-card-interactive:hover,
-body.light-theme .sb-card-interactive:hover {
+:root.light-theme .sb-card-interactive:focus-within,
+body.light-theme .sb-card-interactive:hover,
+body.light-theme .sb-card-interactive:focus-within {
   box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--primary) 22%, rgba(16, 40, 28, 0.14));
 }
 
@@ -353,17 +526,25 @@ body.light-theme .sb-card-interactive:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    animation-delay: 0ms !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  .animate-pulse-subtle,
+  .animate-fade-up,
+  .animate-zoom-in,
+  .sb-ambient-orb-a,
+  .sb-ambient-orb-b,
+  .sb-horizon-beam,
+  .sb-bot-float,
+  .sb-bot-head,
+  .sb-bot-foot-left,
+  .sb-bot-foot-right,
+  .sb-bot-arm-left,
+  .sb-bot-arm-right,
+  .sb-bot-antenna,
+  .sb-bot-shine,
+  .sb-bot-eye {
+    animation: none !important;
   }
-  .sb-cta-primary:hover,
-  .sb-cta-secondary:hover,
-  .sb-card-interactive:hover {
-    transform: none !important;
+  html {
+    scroll-behavior: auto !important;
   }
 }
 

@@ -39,7 +39,7 @@ export function PublicNavbar() {
       }`}
     >
       <div className="container mx-auto max-w-7xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="hover:opacity-90 transition-opacity rounded-lg shrink-0">
+        <Link href="/" className="rounded-xl shrink-0">
           <SkillBridgeLogo size="md" />
         </Link>
 

@@ -44,6 +44,7 @@ const updateProfileSchema = z.object({
       style: z.enum(["HANDS_ON", "READING_DOCS", "BALANCED", "VIDEO_AND_PROJECTS"]).optional(),
       pacing: z.enum(["STEADY", "INTENSIVE", "FLEXIBLE"]).optional(),
       focus: z.string().max(200).optional(),
+      githubUsername: z.string().trim().max(40).nullable().optional(),
     })
     .optional(),
   preferredLanguage: z.string().trim().min(2).max(16).optional(),
@@ -240,7 +241,12 @@ export async function PUT(req: Request) {
             : {}),
           ...(targetDate !== undefined ? { targetCompletionDate: targetDate } : {}),
           ...(data.learningPreferences !== undefined
-            ? { learningPreferences: data.learningPreferences as Prisma.InputJsonValue }
+            ? {
+                learningPreferences: {
+                  ...((existing?.learningPreferences as Record<string, unknown> | null) ?? {}),
+                  ...data.learningPreferences,
+                } as Prisma.InputJsonValue,
+              }
             : {}),
           ...(data.preferredLanguage !== undefined
             ? { preferredLanguage: data.preferredLanguage }

@@ -111,19 +111,23 @@ export default function DashboardSidebarClient({
         }`}
       >
         <div className="flex flex-col flex-1 overflow-y-auto">
-          <div className="h-16 flex items-center justify-between px-4 border-b border-border shrink-0">
-            <Link href="/dashboard" className="hover:opacity-90 flex items-center">
+          <div
+            className={`h-16 flex items-center border-b border-border shrink-0 ${
+              collapsed ? "justify-center px-2 gap-1" : "justify-between px-4"
+            }`}
+          >
+            <Link href="/dashboard" className="flex items-center rounded-xl shrink-0">
               {collapsed ? (
-                <SkillBridgeMark className="h-7 w-7 text-primary mx-auto" />
+                <SkillBridgeMark className="h-8 w-8 text-primary" />
               ) : (
-                <SkillBridgeLogo size="md" />
+                <SkillBridgeLogo size="md" showSubtitle />
               )}
             </Link>
             <button
               type="button"
               onClick={() => setCollapsed((c) => !c)}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer shrink-0"
             >
               {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
@@ -141,7 +145,7 @@ export default function DashboardSidebarClient({
                   key={item.name}
                   href={item.href}
                   title={collapsed ? item.name : undefined}
-                  className={`flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl transition-all ${
+                  className={`sb-nav-item flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl ${
                     isActive
                       ? "bg-primary text-primary-foreground shadow-sm font-semibold"
                       : "text-muted-foreground hover:text-foreground hover:bg-secondary"
@@ -228,7 +232,7 @@ export default function DashboardSidebarClient({
                       key={item.name}
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl transition-all ${
+                      className={`sb-nav-item flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl ${
                         isActive
                           ? "bg-primary text-primary-foreground font-semibold"
                           : "text-muted-foreground hover:text-foreground hover:bg-secondary"
@@ -282,6 +286,9 @@ export default function DashboardSidebarClient({
             >
               <Menu className="h-5 w-5" />
             </button>
+            <Link href="/dashboard" className="md:hidden shrink-0" aria-label="SkillBridge AI Dashboard">
+              <SkillBridgeMark className="h-7 w-7" />
+            </Link>
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
               {segments.map((seg, idx) => {
                 const href = "/" + segments.slice(0, idx + 1).join("/");

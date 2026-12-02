@@ -39,7 +39,7 @@ import type {
   ScanJobRecord,
 } from "./types";
 
-const DEFAULT_USERNAME = "Vishwakarmasuraj333";
+const DEFAULT_USERNAME = "";
 
 function getStatusBadgeClass(status: RepoScanStatus) {
   switch (status) {
@@ -85,15 +85,25 @@ export function GitHubPortfolioDashboard() {
   const activityGranularity =
     searchParams.get("activityGranularity") === "daily" ? "daily" : "weekly";
 
-  const [usernameInput, setUsernameInput] = useState(username);
-  const [searchInput, setSearchInput] = useState(search);
+  const [usernameDraft, setUsernameDraft] = useState<{ base: string; value: string } | null>(null);
+  const [searchDraft, setSearchDraft] = useState<{ base: string; value: string } | null>(null);
   const [portfolio, setPortfolio] = useState<PortfolioApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [savingDefault, setSavingDefault] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [activeJob, setActiveJob] = useState<ScanJobRecord | null>(null);
   const [scanningKeys, setScanningKeys] = useState<Set<string>>(new Set());
   const [compareKeys, setCompareKeys] = useState<string[]>([]);
+
+  const effectiveUsername = username || portfolio?.username || "";
+  const usernameInput =
+    usernameDraft && usernameDraft.base === effectiveUsername
+      ? usernameDraft.value
+      : effectiveUsername;
+  const searchInput =
+    searchDraft && searchDraft.base === search ? searchDraft.value : search;
 
   // Single repository quick URL scanner (preserves existing analyzer workflow)
   const [repoUrl, setRepoUrl] = useState("");
@@ -170,6 +180,7 @@ export function GitHubPortfolioDashboard() {
   const loadPortfolio = useCallback(
     async (forceRefresh = false) => {
       if (forceRefresh) setRefreshing(true);
+      else setLoading(true);
       setError("");
 
       try {
@@ -182,9 +193,7 @@ export function GitHubPortfolioDashboard() {
           throw new Error(data.error || "Failed to load GitHub portfolio.");
         }
         setPortfolio(data);
-        if (data.latestJob) {
-          setActiveJob(data.latestJob);
-        }
+        setActiveJob(data.latestJob || null);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load GitHub portfolio.");
       } finally {
@@ -207,16 +216,16 @@ export function GitHubPortfolioDashboard() {
         if (!active) return;
         if (!res.ok) {
           setError(data.error || "Failed to load GitHub portfolio.");
+          setPortfolio(null);
         } else {
           setError("");
           setPortfolio(data);
-          if (data.latestJob) {
-            setActiveJob(data.latestJob);
-          }
+          setActiveJob(data.latestJob || null);
         }
       } catch (err) {
         if (active) {
           setError(err instanceof Error ? err.message : "Failed to load GitHub portfolio.");
+          setPortfolio(null);
         }
       } finally {
         if (active) {
@@ -280,14 +289,44 @@ export function GitHubPortfolioDashboard() {
     }
   };
 
+  const handleSaveDefaultUsername = async () => {
+    if (!effectiveUsername) return;
+    setSavingDefault(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/career-profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          learningPreferences: { githubUsername: effectiveUsername },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save default GitHub username.");
+      setPortfolio((prev) =>
+        prev ? { ...prev, savedDefaultUsername: effectiveUsername } : prev
+      );
+      setNotice(`Saved @${effectiveUsername} as your personal default GitHub profile.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save default GitHub username.");
+    } finally {
+      setSavingDefault(false);
+    }
+  };
+
   const handleStartBulkScan = async (forceRescan = false) => {
+    if (!effectiveUsername) {
+      setError("Load a GitHub username first before starting a portfolio scan.");
+      return;
+    }
     setError("");
     try {
       const res = await fetch("/api/github/portfolio/analyze-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          username,
+          username: effectiveUsername,
           includePrivate,
           forceRescan,
           concurrency: 2,
@@ -422,8 +461,12 @@ export function GitHubPortfolioDashboard() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (usernameInput.trim()) {
-                updateQueryParams({ username: usernameInput.trim(), page: "1" });
+              setNotice("");
+              const trimmed = usernameInput.trim().replace(/^@+/, "");
+              if (trimmed) {
+                setLoading(true);
+                setUsernameDraft(null);
+                updateQueryParams({ username: trimmed, page: "1" });
               }
             }}
             className="flex items-center gap-1.5"
@@ -432,17 +475,47 @@ export function GitHubPortfolioDashboard() {
               type="text"
               aria-label="GitHub username"
               value={usernameInput}
-              onChange={(e) => setUsernameInput(e.target.value)}
-              placeholder="GitHub username"
+              onChange={(e) =>
+                setUsernameDraft({ base: effectiveUsername, value: e.target.value })
+              }
+              placeholder="Enter GitHub username"
               className="h-9 w-40 sm:w-44 px-3 rounded-xl border border-input bg-card text-xs font-mono"
             />
             <button
               type="submit"
-              className="h-9 px-3 rounded-xl border border-border bg-secondary hover:bg-muted text-xs font-semibold cursor-pointer"
+              disabled={loading || !usernameInput.trim()}
+              className="h-9 px-3 rounded-xl border border-border bg-secondary hover:bg-muted text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               Load User
             </button>
           </form>
+
+          {effectiveUsername && (
+            <button
+              type="button"
+              onClick={() => void handleSaveDefaultUsername()}
+              disabled={
+                savingDefault ||
+                portfolio?.savedDefaultUsername?.toLowerCase() === effectiveUsername.toLowerCase()
+              }
+              className={`h-9 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 ${
+                portfolio?.savedDefaultUsername?.toLowerCase() === effectiveUsername.toLowerCase()
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-500"
+                  : "bg-card border-border text-muted-foreground hover:text-foreground"
+              }`}
+              title="Remember this GitHub username for your account"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>
+                {savingDefault
+                  ? "Saving..."
+                  : portfolio?.savedDefaultUsername?.toLowerCase() ===
+                    effectiveUsername.toLowerCase()
+                  ? "My Default"
+                  : "Save as Mine"}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -474,18 +547,22 @@ export function GitHubPortfolioDashboard() {
 
           <a
             href={`/api/github/export?format=json&username=${encodeURIComponent(
-              username
+              effectiveUsername
             )}&includePrivate=${includePrivate}`}
-            className="h-9 px-3 rounded-xl border border-border bg-card hover:bg-secondary text-xs font-semibold inline-flex items-center gap-1.5"
+            className={`h-9 px-3 rounded-xl border border-border bg-card hover:bg-secondary text-xs font-semibold inline-flex items-center gap-1.5 ${
+              !effectiveUsername ? "pointer-events-none opacity-45" : ""
+            }`}
           >
             <Download className="h-3.5 w-3.5 text-cyan-500" />
             <span>JSON</span>
           </a>
           <a
             href={`/api/github/export?format=csv&username=${encodeURIComponent(
-              username
+              effectiveUsername
             )}&includePrivate=${includePrivate}`}
-            className="h-9 px-3 rounded-xl border border-border bg-card hover:bg-secondary text-xs font-semibold inline-flex items-center gap-1.5"
+            className={`h-9 px-3 rounded-xl border border-border bg-card hover:bg-secondary text-xs font-semibold inline-flex items-center gap-1.5 ${
+              !effectiveUsername ? "pointer-events-none opacity-45" : ""
+            }`}
           >
             <Download className="h-3.5 w-3.5 text-emerald-500" />
             <span>CSV</span>
@@ -524,6 +601,13 @@ export function GitHubPortfolioDashboard() {
                   : "Unauthenticated (60/hr)"}
             </span>
           </div>
+        </div>
+      )}
+
+      {notice && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-500 flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{notice}</span>
         </div>
       )}
 
@@ -712,7 +796,7 @@ export function GitHubPortfolioDashboard() {
                   type="text"
                   value={repoUrl}
                   onChange={(e) => setRepoUrl(e.target.value)}
-                  placeholder="https://github.com/Vishwakarmasuraj333/SkillBridgeAI"
+                  placeholder="https://github.com/owner/repository"
                   className="flex-1 h-10 px-3.5 rounded-xl border border-input bg-background text-xs sm:text-sm"
                 />
                 <button
@@ -765,7 +849,7 @@ export function GitHubPortfolioDashboard() {
                   aria-label="Search repositories"
                   value={searchInput}
                   onChange={(e) => {
-                    setSearchInput(e.target.value);
+                    setSearchDraft({ base: search, value: e.target.value });
                     updateQueryParams({ search: e.target.value || null, page: "1" });
                   }}
                   placeholder="Search name or description..."
@@ -887,7 +971,7 @@ export function GitHubPortfolioDashboard() {
                     <button
                       type="button"
                       onClick={() => {
-                        setSearchInput("");
+                        setSearchDraft(null);
                         updateQueryParams({
                           search: null,
                           language: null,
@@ -964,12 +1048,43 @@ export function GitHubPortfolioDashboard() {
           )}
 
           {/* Repository Table */}
-          {!portfolio || portfolio.repositories.length === 0 ? (
+          {loading ? (
+            <div className="p-10 rounded-2xl bg-card border border-border text-center text-sm text-muted-foreground space-y-2">
+              <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
+              <p className="font-semibold text-foreground">
+                {effectiveUsername
+                  ? `Loading GitHub repositories for @${effectiveUsername}...`
+                  : "Loading GitHub workspace..."}
+              </p>
+              <p className="text-xs">Fetching repository metadata and cached scan reports.</p>
+            </div>
+          ) : error && !portfolio ? (
+            <div className="p-10 rounded-2xl bg-card border border-destructive/30 text-center text-sm text-muted-foreground space-y-3">
+              <p className="font-semibold text-destructive">Unable to Load GitHub Repositories</p>
+              <p className="text-xs">{error}</p>
+              <button
+                type="button"
+                onClick={() => void loadPortfolio(true)}
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          ) : portfolio?.requiresUsername || !effectiveUsername ? (
+            <div className="p-10 rounded-2xl bg-card border border-dashed border-border text-center text-sm text-muted-foreground space-y-3">
+              <p className="font-semibold text-foreground">Search Any GitHub Username</p>
+              <p className="text-xs max-w-lg mx-auto">
+                Enter your GitHub username (or any public GitHub profile) in the top-right box and click{" "}
+                <strong>Load User</strong> to analyze repositories, or paste a repository URL above. You can also click{" "}
+                <strong>Save as Mine</strong> to remember your personal GitHub handle for future logins.
+              </p>
+            </div>
+          ) : !portfolio || portfolio.repositories.length === 0 ? (
             <div className="p-10 rounded-2xl bg-card border border-dashed border-border text-center text-sm text-muted-foreground space-y-2">
               <p className="font-semibold text-foreground">No Repositories Matched</p>
               <p className="text-xs">
                 {portfolio?.summary.totalDiscovered === 0
-                  ? `No public repositories were returned for @${username}.`
+                  ? `No public repositories were returned for @${effectiveUsername}.`
                   : "Adjust or clear your active filters to view repositories."}
               </p>
             </div>

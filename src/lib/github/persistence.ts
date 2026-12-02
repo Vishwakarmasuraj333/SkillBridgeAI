@@ -13,17 +13,38 @@ const SCAN_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours valid cache unless forc
 export async function upsertGitHubSnapshots(
   userId: string,
   repos: GitHubRepoApiRecord[],
-  fetchedAtIso: string
+  fetchedAtIso: string,
+  options?: { forceUpdate?: boolean }
 ) {
   if (repos.length === 0) return [];
 
   const fetchedAt = new Date(fetchedAtIso);
   const existingRows = await prisma.gitHubRepositorySnapshot.findMany({
     where: { userId },
-    select: { id: true, owner: true, repo: true },
+    select: {
+      id: true,
+      owner: true,
+      repo: true,
+      githubId: true,
+      description: true,
+      defaultBranch: true,
+      visibility: true,
+      isPrivate: true,
+      isFork: true,
+      isArchived: true,
+      primaryLanguage: true,
+      sizeKb: true,
+      stars: true,
+      forks: true,
+      openIssues: true,
+      license: true,
+      repoUpdatedAt: true,
+      pushedAt: true,
+      lastFetchedAt: true,
+    },
   });
   const existingMap = new Map(
-    existingRows.map((row) => [`${row.owner.toLowerCase()}/${row.repo.toLowerCase()}`, row.id])
+    existingRows.map((row) => [`${row.owner.toLowerCase()}/${row.repo.toLowerCase()}`, row])
   );
 
   const toCreate: Array<{
@@ -78,9 +99,14 @@ export async function upsertGitHubSnapshots(
     };
   }> = [];
 
+  const staleThresholdMs = 15 * 60 * 1000;
+
   for (const r of repos) {
     const owner = r.owner?.login || r.full_name.split("/")[0] || "";
     const repo = r.name;
+    const nextUpdatedAt = r.updated_at ? new Date(r.updated_at) : null;
+    const nextPushedAt = r.pushed_at ? new Date(r.pushed_at) : null;
+    const nextLicense = r.license?.spdx_id || r.license?.name || null;
     const baseFields = {
       githubId: r.id,
       fullName: r.full_name,
@@ -96,17 +122,40 @@ export async function upsertGitHubSnapshots(
       stars: r.stargazers_count,
       forks: r.forks_count,
       openIssues: r.open_issues_count,
-      license: r.license?.spdx_id || r.license?.name || null,
+      license: nextLicense,
       topics: r.topics || [],
       repoCreatedAt: r.created_at ? new Date(r.created_at) : null,
-      repoUpdatedAt: r.updated_at ? new Date(r.updated_at) : null,
-      pushedAt: r.pushed_at ? new Date(r.pushed_at) : null,
+      repoUpdatedAt: nextUpdatedAt,
+      pushedAt: nextPushedAt,
       lastFetchedAt: fetchedAt,
     };
 
-    const existingId = existingMap.get(`${owner.toLowerCase()}/${repo.toLowerCase()}`);
-    if (existingId) {
-      toUpdate.push({ id: existingId, data: baseFields });
+    const existing = existingMap.get(`${owner.toLowerCase()}/${repo.toLowerCase()}`);
+    if (existing) {
+      const metadataChanged =
+        existing.githubId !== baseFields.githubId ||
+        existing.description !== baseFields.description ||
+        existing.defaultBranch !== baseFields.defaultBranch ||
+        existing.visibility !== baseFields.visibility ||
+        existing.isPrivate !== baseFields.isPrivate ||
+        existing.isFork !== baseFields.isFork ||
+        existing.isArchived !== baseFields.isArchived ||
+        existing.primaryLanguage !== baseFields.primaryLanguage ||
+        existing.sizeKb !== baseFields.sizeKb ||
+        existing.stars !== baseFields.stars ||
+        existing.forks !== baseFields.forks ||
+        existing.openIssues !== baseFields.openIssues ||
+        existing.license !== baseFields.license ||
+        (existing.repoUpdatedAt?.getTime() ?? null) !== (nextUpdatedAt?.getTime() ?? null) ||
+        (existing.pushedAt?.getTime() ?? null) !== (nextPushedAt?.getTime() ?? null);
+
+      const isStale =
+        !existing.lastFetchedAt ||
+        fetchedAt.getTime() - existing.lastFetchedAt.getTime() > staleThresholdMs;
+
+      if (options?.forceUpdate || metadataChanged || isStale) {
+        toUpdate.push({ id: existing.id, data: baseFields });
+      }
     } else {
       toCreate.push({ userId, owner, repo, ...baseFields });
     }
@@ -119,9 +168,10 @@ export async function upsertGitHubSnapshots(
     });
   }
 
-  for (let i = 0; i < toUpdate.length; i += 10) {
-    const batch = toUpdate.slice(i, i + 10);
-    await prisma.$transaction(
+  // Run independent row updates concurrently in bounded batches instead of sequential transactions
+  for (let i = 0; i < toUpdate.length; i += 20) {
+    const batch = toUpdate.slice(i, i + 20);
+    await Promise.all(
       batch.map((item) =>
         prisma.gitHubRepositorySnapshot.update({
           where: { id: item.id },

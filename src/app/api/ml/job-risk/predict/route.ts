@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { fetchMlService } from "@/lib/ml-client";
+import { predictJobRiskBuiltin } from "@/lib/ml-builtin";
 import { prisma } from "@/lib/db";
 
 const riskSchema = z.object({
@@ -39,8 +40,19 @@ export async function POST(req: Request) {
     }),
   });
 
-  if (!res.ok) {
-    return NextResponse.json({ error: res.error, offline: true }, { status: res.status });
+  const prediction: Record<string, unknown> | null = res.ok
+    ? { ...res.data, engine: "fastapi-sklearn" }
+    : res.status === 503
+    ? predictJobRiskBuiltin({
+        title: parsed.data.title,
+        description: parsed.data.description,
+        requirements: parsed.data.requirements,
+        companyProfile: parsed.data.companyProfile,
+      })
+    : null;
+
+  if (!prediction) {
+    return NextResponse.json({ error: res.ok ? "Prediction failed." : res.error, offline: true }, { status: res.ok ? 500 : res.status });
   }
 
   await prisma.activityLog
@@ -49,10 +61,10 @@ export async function POST(req: Request) {
         userId: user.id,
         action: "ML_JOB_RISK_PREDICT",
         message: `Ran ML job posting risk check for "${parsed.data.title}"`,
-        details: `Risk level: ${String(res.data.riskLevel || "UNKNOWN")}`,
+        details: `Risk level: ${String(prediction.riskLevel || "UNKNOWN")} (${String(prediction.engine || "ml")})`,
       },
     })
     .catch(() => null);
 
-  return NextResponse.json({ prediction: res.data });
+  return NextResponse.json({ prediction });
 }

@@ -70,17 +70,76 @@ export default function CareerRoadmapListWorkspace() {
   const fetchRoadmaps = useCallback(async (filter: "ACTIVE_ALL" | "ARCHIVED") => {
     try {
       const qs = filter === "ARCHIVED" ? "?status=ARCHIVED" : "";
-      const res = await fetch(`/api/career-roadmap${qs}`);
+      const res = await fetch(`/api/career-roadmap${qs}`, { cache: "no-store" });
       const json = await res.json();
-      if (res.ok) setRoadmaps(json.roadmaps || []);
+      if (!res.ok) {
+        setError(json.error || "Unable to load career roadmaps.");
+        return;
+      }
+      setRoadmaps(json.roadmaps || []);
+    } catch {
+      setError("Network error while loading career roadmaps.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchRoadmaps(statusFilter);
-  }, [statusFilter, fetchRoadmaps]);
+    let active = true;
+    const qs = statusFilter === "ARCHIVED" ? "?status=ARCHIVED" : "";
+    fetch(`/api/career-roadmap${qs}`, { cache: "no-store" })
+      .then(async (res) => ({ ok: res.ok, json: await res.json() }))
+      .then(({ ok, json }) => {
+        if (!active) return;
+        if (!ok) {
+          setError(json.error || "Unable to load career roadmaps.");
+          return;
+        }
+        setRoadmaps(json.roadmaps || []);
+      })
+      .catch(() => {
+        if (active) setError("Network error while loading career roadmaps.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [statusFilter]);
+
+  // Personalize defaults from the signed-in user's own Career Profile
+  useEffect(() => {
+    let active = true;
+    fetch("/api/career-profile", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data?.profile) return;
+        const prof = data.profile as {
+          targetRole?: string;
+          weeklyHoursAvailable?: number;
+          technicalSkills?: Array<{ name?: string }>;
+        };
+        if (prof.targetRole && prof.targetRole.trim()) {
+          setTargetRole(prof.targetRole.trim());
+        }
+        if (typeof prof.weeklyHoursAvailable === "number" && prof.weeklyHoursAvailable >= 1) {
+          setWeeklyHoursBudget(prof.weeklyHoursAvailable);
+        }
+        if (Array.isArray(prof.technicalSkills) && prof.technicalSkills.length > 0) {
+          const names = prof.technicalSkills
+            .map((s) => s?.name?.trim())
+            .filter((n): n is string => Boolean(n));
+          if (names.length > 0) {
+            setSkillsInput(names.join(", "));
+          }
+        }
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -304,7 +363,10 @@ export default function CareerRoadmapListWorkspace() {
           <div className="inline-flex rounded-lg border border-border p-0.5 text-xs">
             <button
               type="button"
-              onClick={() => setStatusFilter("ACTIVE_ALL")}
+              onClick={() => {
+                setLoading(true);
+                setStatusFilter("ACTIVE_ALL");
+              }}
               className={`rounded px-2.5 py-1 ${
                 statusFilter === "ACTIVE_ALL" ? "bg-emerald-600 text-white" : "text-muted-foreground"
               }`}
@@ -313,7 +375,10 @@ export default function CareerRoadmapListWorkspace() {
             </button>
             <button
               type="button"
-              onClick={() => setStatusFilter("ARCHIVED")}
+              onClick={() => {
+                setLoading(true);
+                setStatusFilter("ARCHIVED");
+              }}
               className={`rounded px-2.5 py-1 ${
                 statusFilter === "ARCHIVED" ? "bg-emerald-600 text-white" : "text-muted-foreground"
               }`}
@@ -422,6 +487,12 @@ export default function CareerRoadmapListWorkspace() {
                         className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] hover:bg-muted"
                       >
                         <Download className="h-3 w-3" /> PDF
+                      </a>
+                      <a
+                        href={`/api/career-roadmap/${rm.id}/export?format=csv`}
+                        className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] hover:bg-muted"
+                      >
+                        <Download className="h-3 w-3" /> CSV
                       </a>
 
                       {confirmDeleteId === rm.id ? (

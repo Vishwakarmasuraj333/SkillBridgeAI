@@ -35,7 +35,7 @@ export function InteractivePreview() {
                 type="button"
                 aria-selected={selected}
                 onClick={() => setActive(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 active:scale-[0.97] cursor-pointer ${
                   selected
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground hover:bg-secondary"
@@ -68,7 +68,7 @@ export function InteractivePreview() {
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="p-4 rounded-xl border border-border bg-background/60 flex items-start gap-3 transition-colors duration-150 hover:border-primary/35"
+                  className="p-4 rounded-xl border border-border bg-background/60 flex items-start gap-3 sb-card-interactive"
                 >
                   <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                   <div>
