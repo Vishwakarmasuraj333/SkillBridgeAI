@@ -18,8 +18,9 @@ function getCandidateModels(): string[] {
     configured || "gemini-3-flash-preview",
     fallback || "gemini-3.1-flash-lite",
     "gemini-3-flash-preview",
-    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-lite-preview",
     "gemini-flash-lite-latest",
+    "gemini-flash-latest",
   ];
   return Array.from(new Set(candidates));
 }

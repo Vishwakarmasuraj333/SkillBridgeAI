@@ -585,16 +585,28 @@ export default function FloatingAIAssistant() {
             onClick={openPanel}
             aria-label="Open SkillBridge AI Assistant"
             aria-expanded={isOpen}
-            className="group relative flex h-14 w-14 items-center justify-center rounded-full border border-border bg-card shadow-xl hover:scale-105 hover:border-primary/60 transition-transform focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            className="sb-bot-launcher group relative flex h-16 w-16 items-center justify-center rounded-full border border-emerald-400/40 bg-gradient-to-br from-emerald-500/20 via-card to-cyan-500/20 shadow-[0_8px_30px_rgba(16,185,129,0.28)] hover:scale-110 hover:border-emerald-400 hover:shadow-[0_0_32px_rgba(16,185,129,0.55)] transition-all duration-300 focus-visible:ring-2 focus-visible:ring-ring cursor-pointer overflow-visible"
           >
-            <SkillBridgeBotMascot
-              size={46}
-              active={streaming}
-              mood={streaming ? "thinking" : "idle"}
+            <span
+              aria-hidden="true"
+              className="sb-bot-halo pointer-events-none absolute -inset-1.5 rounded-full bg-gradient-to-tr from-emerald-400/25 via-teal-300/20 to-cyan-400/25 blur-md opacity-75 group-hover:opacity-100 group-hover:blur-lg transition-all duration-300"
             />
             <span
               aria-hidden="true"
-              className={`absolute top-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-card ${
+              className="pointer-events-none absolute inset-0 rounded-full overflow-hidden"
+            >
+              <span className="sb-bot-shine block h-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/45 to-transparent" />
+            </span>
+            <span className="relative z-10">
+              <SkillBridgeBotMascot
+                size={50}
+                active={streaming}
+                mood={streaming ? "thinking" : "idle"}
+              />
+            </span>
+            <span
+              aria-hidden="true"
+              className={`absolute top-0.5 right-0.5 z-20 h-3.5 w-3.5 rounded-full border-2 border-card ${
                 hasUnread
                   ? "bg-cyan-400 animate-pulse"
                   : providerReady

@@ -255,14 +255,47 @@ body.light-theme .sb-card-interactive:hover {
 }
 
 @keyframes sb-bot-float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-3px); }
+  0%, 100% { transform: translateY(0px) translateX(0px); }
+  25% { transform: translateY(-2.5px) translateX(1.2px); }
+  50% { transform: translateY(0px) translateX(0px); }
+  75% { transform: translateY(-2.5px) translateX(-1.2px); }
 }
 
 @keyframes sb-bot-head {
   0%, 100% { transform: rotate(0deg); }
-  35% { transform: rotate(-2.2deg); }
-  70% { transform: rotate(2.2deg); }
+  30% { transform: rotate(-3deg); }
+  70% { transform: rotate(3deg); }
+}
+
+@keyframes sb-bot-walk-left {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-2.2px) rotate(-6deg); }
+  50% { transform: translateY(0px) rotate(0deg); }
+  75% { transform: translateY(0.6px) rotate(4deg); }
+}
+
+@keyframes sb-bot-walk-right {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(0.6px) rotate(4deg); }
+  50% { transform: translateY(0px) rotate(0deg); }
+  75% { transform: translateY(-2.2px) rotate(-6deg); }
+}
+
+@keyframes sb-bot-wave-left {
+  0%, 100% { transform: rotate(4deg); }
+  50% { transform: rotate(-14deg); }
+}
+
+@keyframes sb-bot-wave-right {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(16deg); }
+}
+
+@keyframes sb-bot-shine-sweep {
+  0% { transform: translateX(-160%) skewX(-18deg); opacity: 0; }
+  35% { opacity: 0.75; }
+  65% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+  100% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
 }
 
 @keyframes sb-bot-blink {
@@ -271,12 +304,46 @@ body.light-theme .sb-card-interactive:hover {
 }
 
 .sb-bot-float {
-  animation: sb-bot-float 4.2s ease-in-out infinite;
+  animation: sb-bot-float 2.8s ease-in-out infinite;
 }
 
 .sb-bot-head {
-  transform-origin: 32px 34px;
-  animation: sb-bot-head 6.5s ease-in-out infinite;
+  transform-origin: 32px 32px;
+  animation: sb-bot-head 5.2s ease-in-out infinite;
+}
+
+.sb-bot-foot-left {
+  transform-origin: 25.5px 55px;
+  animation: sb-bot-walk-left 1.4s ease-in-out infinite;
+}
+
+.sb-bot-foot-right {
+  transform-origin: 38.5px 55px;
+  animation: sb-bot-walk-right 1.4s ease-in-out infinite;
+}
+
+.sb-bot-arm-left {
+  transform-origin: 10px 41px;
+  animation: sb-bot-wave-left 1.8s ease-in-out infinite;
+}
+
+.sb-bot-arm-right {
+  transform-origin: 54px 41px;
+  animation: sb-bot-wave-right 1.8s ease-in-out infinite;
+}
+
+.sb-bot-antenna {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: pulse-subtle 1.8s ease-in-out infinite;
+}
+
+.sb-bot-shine {
+  animation: sb-bot-shine-sweep 3.4s ease-in-out infinite;
+}
+
+.sb-bot-launcher:hover .sb-bot-shine {
+  animation-duration: 1.4s;
 }
 
 .sb-bot-eye {

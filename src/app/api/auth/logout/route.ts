@@ -1,7 +1,6 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
@@ -23,13 +22,12 @@ export async function POST(req: Request) {
       }
     }
 
-    const cookieStore = await cookies();
-    cookieStore.delete("token");
-
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: "Logged out successfully",
     });
+    response.cookies.delete("token");
+    return response;
   } catch (error) {
     console.error("Logout error:", error);
     return NextResponse.json(

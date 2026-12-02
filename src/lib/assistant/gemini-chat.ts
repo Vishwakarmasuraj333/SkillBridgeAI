@@ -52,7 +52,9 @@ export function getGeminiChatConfig() {
         primaryModel,
         fallbackModel,
         "gemini-3-flash-preview",
-        "gemini-3.1-flash-lite",
+        "gemini-3.1-flash-lite-preview",
+        "gemini-flash-lite-latest",
+        "gemini-flash-latest",
       ])
     ),
   };

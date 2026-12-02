@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, AlertCircle, Loader2 } from "lucide-react";
 import { SkillBridgeLogo } from "@/components/brand/SkillBridgeLogo";
 import { PasswordInput } from "@/components/ui/PasswordInput";
@@ -11,7 +11,6 @@ import { ThemeToggleButton } from "@/components/theme/ThemeToggleButton";
 import { resolveSafeRedirect } from "@/lib/safe-redirect";
 
 function RegisterForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const safeRedirect = resolveSafeRedirect(searchParams.get("redirect"), "/dashboard");
   const googleHref =
@@ -57,8 +56,7 @@ function RegisterForm() {
       if (!response.ok) {
         throw new Error(data.error || "Registration failed.");
       }
-      router.refresh();
-      router.push(safeRedirect);
+      window.location.assign(safeRedirect);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {

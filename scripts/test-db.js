@@ -28,15 +28,17 @@ async function testConnection() {
       throw new Error("Failed to parse database URL.");
     }
 
-    // Explicitly parse connection URL and pass the ssl: { rejectUnauthorized: true } option to mysql2
+    const sslMode = urlObj.searchParams.get("ssl-mode") || urlObj.searchParams.get("sslaccept") || "";
+    const strictSsl = sslMode.toLowerCase() === "strict" || urlObj.hostname.includes("tidbcloud.com");
+
     connection = await mysql.createConnection({
       host: urlObj.hostname,
-      port: urlObj.port ? parseInt(urlObj.port) : 4000,
+      port: urlObj.port ? parseInt(urlObj.port) : 3306,
       user: urlObj.username,
       password: urlObj.password ? decodeURIComponent(urlObj.password) : undefined,
       database: urlObj.pathname.replace(/^\//, "") || "skillbridge_db",
       ssl: {
-        rejectUnauthorized: true
+        rejectUnauthorized: strictSsl
       }
     });
     

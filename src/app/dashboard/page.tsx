@@ -11,7 +11,6 @@ import {
   ArrowRight,
   TrendingUp,
   Clock,
-  Upload,
   Cpu,
   GitBranch,
   FlaskConical,
@@ -116,11 +115,11 @@ export default async function DashboardOverview() {
 
         <div className="flex flex-wrap gap-2.5">
           <Link
-            href="/dashboard/resume-upload"
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl bg-primary text-primary-foreground hover:opacity-95 transition-all"
+            href="/dashboard/resume-analyzer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl bg-card border border-border hover:bg-secondary transition-all"
           >
-            <Upload className="h-4 w-4" />
-            <span>Upload Resume</span>
+            <FileText className="h-4 w-4 text-primary" />
+            <span>Analyze Resume</span>
           </Link>
           <Link
             href="/dashboard/github-analyzer"
@@ -161,15 +160,15 @@ export default async function DashboardOverview() {
         <div className="p-8 rounded-2xl border border-dashed border-border bg-card text-center space-y-4">
           <h2 className="text-xl font-bold">Get Started With SkillBridge AI 2.0</h2>
           <p className="text-sm text-muted-foreground max-w-xl mx-auto">
-            Your workspace currently has zero stored resumes or repository scans. Choose a starting workflow below to generate real database-backed insights.
+            Your workspace currently has zero stored resumes or repository scans. Use Upload Resume in the top bar or choose a workflow below to generate real database-backed insights.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link
-              href="/dashboard/resume-upload"
+              href="/dashboard/resume-analyzer"
               className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl bg-primary text-primary-foreground"
             >
-              <Upload className="h-4 w-4" />
-              <span>Upload Your First Resume</span>
+              <FileText className="h-4 w-4" />
+              <span>Analyze Resume</span>
             </Link>
             <Link
               href="/dashboard/github-analyzer"

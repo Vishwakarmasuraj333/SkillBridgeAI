@@ -48,6 +48,7 @@ export async function GET(req: Request) {
   const isSecure = isSecureCookieRequest(req);
   const authUrl = buildGoogleAuthUrl({ state, codeChallenge });
   const response = NextResponse.redirect(authUrl);
+  response.headers.set("Cache-Control", "no-store");
 
   const cookieOptions = {
     httpOnly: true,

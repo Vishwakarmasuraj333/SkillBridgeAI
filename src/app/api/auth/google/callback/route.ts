@@ -23,6 +23,7 @@ export async function GET(req: Request) {
     res.cookies.delete("oauth_google_state");
     res.cookies.delete("oauth_google_verifier");
     res.cookies.delete("oauth_google_redirect");
+    res.headers.set("Cache-Control", "no-store");
     return res;
   };
   const loginErrorUrl = (code: string) => {
@@ -54,11 +55,6 @@ export async function GET(req: Request) {
     "/dashboard"
   );
 
-  // Clear one-time OAuth cookies immediately
-  cookieStore.delete("oauth_google_state");
-  cookieStore.delete("oauth_google_verifier");
-  cookieStore.delete("oauth_google_redirect");
-
   if (!storedState || !codeVerifier || storedState !== state) {
     logWarn("google_oauth_state_mismatch");
     return loginErrorUrl("google_state_mismatch");
@@ -68,8 +64,10 @@ export async function GET(req: Request) {
     const identity = await exchangeAndVerifyGoogleCode({ code, codeVerifier });
 
     if (!identity.emailVerified) {
-      return loginErrorUrl("google_unverified_email");
+      return clearOAuthCookies(loginErrorUrl("google_unverified_email"));
     }
+
+    const safeAvatarUrl = identity.picture ? identity.picture.slice(0, 190) : null;
 
     // 1. Check existing linked Google account by verified providerAccountId
     const linkedAccount = await prisma.account.findUnique({
@@ -92,20 +90,27 @@ export async function GET(req: Request) {
 
       if (existingByEmail) {
         user = existingByEmail;
-        await prisma.account.create({
-          data: {
+        await prisma.account.upsert({
+          where: {
+            provider_providerAccountId: {
+              provider: "google",
+              providerAccountId: identity.sub,
+            },
+          },
+          update: { userId: user.id },
+          create: {
             userId: user.id,
             provider: "google",
             providerAccountId: identity.sub,
             scope: "openid email profile",
           },
         });
-        if (!user.emailVerifiedAt || !user.avatarUrl) {
+        if (!user.emailVerifiedAt || (!user.avatarUrl && safeAvatarUrl)) {
           user = await prisma.user.update({
             where: { id: user.id },
             data: {
               emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
-              avatarUrl: user.avatarUrl ?? identity.picture ?? null,
+              avatarUrl: user.avatarUrl ?? safeAvatarUrl,
             },
           });
         }
@@ -117,7 +122,7 @@ export async function GET(req: Request) {
             email: identity.email,
             name: identity.name,
             password: randomPassword,
-            avatarUrl: identity.picture ?? null,
+            avatarUrl: safeAvatarUrl,
             emailVerifiedAt: new Date(),
             accounts: {
               create: {
@@ -128,6 +133,19 @@ export async function GET(req: Request) {
             },
           },
         });
+        try {
+          await prisma.notification.create({
+            data: {
+              userId: user.id,
+              title: "Welcome to SkillBridge AI 2.0",
+              message: "Start by uploading a resume or analyzing a GitHub repository.",
+              type: "SUCCESS",
+              link: "/dashboard/resume-upload",
+            },
+          });
+        } catch (notifErr) {
+          logWarn("google_oauth_welcome_notification_failed", { error: String(notifErr) });
+        }
       }
     }
 
@@ -137,14 +155,18 @@ export async function GET(req: Request) {
       name: user.name,
     });
 
-    await prisma.activityLog.create({
-      data: {
-        userId: user.id,
-        action: "OAUTH_LOGIN",
-        message: "Signed in via Google OAuth",
-        details: "Authenticated using verified Google OpenID Connect identity.",
-      },
-    });
+    try {
+      await prisma.activityLog.create({
+        data: {
+          userId: user.id,
+          action: "OAUTH_LOGIN",
+          message: "Signed in via Google OAuth",
+          details: "Authenticated using verified Google OpenID Connect identity.",
+        },
+      });
+    } catch (logErr) {
+      logWarn("google_oauth_activity_log_failed", { userId: user.id, error: String(logErr) });
+    }
 
     const response = clearOAuthCookies(
       NextResponse.redirect(new URL(redirectDest, requestOrigin))
@@ -160,6 +182,6 @@ export async function GET(req: Request) {
     return response;
   } catch (err) {
     logError("google_oauth_callback_error", err);
-    return loginErrorUrl("google_auth_failed");
+    return clearOAuthCookies(loginErrorUrl("google_auth_failed"));
   }
 }
