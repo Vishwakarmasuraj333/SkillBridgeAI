@@ -33,7 +33,7 @@ const FAQS = [
   },
   {
     q: "Can I use SkillBridge AI without configuring external AI keys?",
-    a: "Core account management, deterministic ATS formatting checks, resume PDF export, GitHub structural/security scanning, and Python ML inference work locally. AI narrative features require GEMINI_API_KEY (or OPENAI_API_KEY) configured in .env.",
+    a: "Core account management, deterministic ATS formatting checks, resume PDF export, GitHub structural/security scanning, and Python ML inference work locally. Live AI narrative features use server-configured AI credentials.",
   },
 ];
 
@@ -64,7 +64,7 @@ export default function HomePage() {
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-14 animate-fade-up sb-delay-3">
               <Link
-                href="/dashboard/resume-upload"
+                href="/login?redirect=%2Fdashboard%2Fresume-upload"
                 className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-semibold rounded-xl bg-primary text-primary-foreground sb-cta-primary shadow-lg"
               >
                 <FileText className="h-4 w-4" />
@@ -72,7 +72,7 @@ export default function HomePage() {
                 <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1" />
               </Link>
               <Link
-                href="/dashboard/github-analyzer"
+                href="/login?redirect=%2Fdashboard%2Fgithub-analyzer"
                 className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-semibold rounded-xl bg-card text-foreground border border-border sb-cta-secondary"
               >
                 <GitBranch className="h-4 w-4 text-primary transition-transform duration-150 group-hover:scale-110" />

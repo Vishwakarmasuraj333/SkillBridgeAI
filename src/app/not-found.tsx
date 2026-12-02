@@ -23,11 +23,11 @@ export default function NotFound() {
             <span>Back to Home</span>
           </Link>
           <Link
-            href="/dashboard"
+            href="/login"
             className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl border border-border hover:bg-secondary transition-all"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Open Dashboard</span>
+            <span>Sign In</span>
           </Link>
         </div>
       </div>

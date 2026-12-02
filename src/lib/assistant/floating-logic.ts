@@ -246,8 +246,8 @@ export function getSafePageGuide(pathname: string | undefined | null): PageGuide
     ],
     authorizedLinks: [
       { label: "Features", href: "/features" },
-      { label: "Open Dashboard", href: "/dashboard" },
       { label: "Sign In", href: "/login" },
+      { label: "Create Account", href: "/register" },
     ],
   };
 }

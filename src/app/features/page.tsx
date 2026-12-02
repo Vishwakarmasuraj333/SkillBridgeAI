@@ -26,7 +26,7 @@ const FEATURES = [
     id: "resume-intelligence",
     icon: FileText,
     title: "AI Resume ATS Analysis",
-    desc: "Parses PDF, DOCX, and image resumes, computes a transparent deterministic formatting rubric (sections, metrics, action verbs, links), and pairs it with structured Gemini feedback.",
+    desc: "Parses PDF, DOCX, and image resumes, computes a transparent deterministic formatting rubric (sections, metrics, action verbs, links), and pairs it with structured AI feedback.",
     href: "/dashboard/resume-analyzer",
   },
   {
@@ -121,10 +121,10 @@ export default function FeaturesPage() {
                   <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
                 </div>
                 <Link
-                  href={f.href}
+                  href={`/login?redirect=${encodeURIComponent(f.href)}`}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
                 >
-                  <span>Open in Workspace</span>
+                  <span>Sign In to Open</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </section>

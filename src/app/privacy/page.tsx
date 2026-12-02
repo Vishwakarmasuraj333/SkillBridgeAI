@@ -23,7 +23,7 @@ export default function PrivacyPage() {
         {
           heading: "2. External AI & API Processing",
           paragraphs: [
-            "When GEMINI_API_KEY or OPENAI_API_KEY is configured, resume text or bounded repository evidence is transmitted to the configured AI provider solely to produce your requested analysis. We do not log full resume payloads in server error logs.",
+            "When AI analysis features are enabled on the server, resume text or bounded repository evidence is transmitted to the configured AI engine solely to produce your requested analysis. We do not log full resume payloads in server error logs.",
           ],
         },
         {

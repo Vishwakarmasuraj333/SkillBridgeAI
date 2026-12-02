@@ -88,10 +88,10 @@ export default function SolutionsPage() {
                   <p className="text-sm text-muted-foreground leading-relaxed">{item.solution}</p>
                 </div>
                 <Link
-                  href={item.cta}
+                  href={`/login?redirect=${encodeURIComponent(item.cta)}`}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
                 >
-                  <span>Try Workflow</span>
+                  <span>Sign In to Start</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>

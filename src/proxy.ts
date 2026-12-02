@@ -4,7 +4,19 @@ import type { NextRequest } from "next/server";
 function hasPlausibleJwtCookie(token: string | undefined): boolean {
   if (!token) return false;
   const parts = token.split(".");
-  return parts.length === 3 && parts.every((part) => part.length > 0);
+  if (parts.length !== 3 || !parts.every((part) => part.length > 0)) {
+    return false;
+  }
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "="));
+    const payload = JSON.parse(json) as { exp?: unknown; userId?: unknown };
+    if (typeof payload.userId !== "string" || !payload.userId) return false;
+    if (typeof payload.exp === "number" && payload.exp * 1000 <= Date.now()) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -20,13 +32,18 @@ export function proxy(request: NextRequest) {
       loginUrl.searchParams.set("redirect", requestedPath);
     }
     const response = NextResponse.redirect(loginUrl);
-    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    if (token) {
+      response.cookies.delete("token");
+    }
     return response;
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  return response;
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*"],
+  matcher: ["/dashboard", "/dashboard/:path*"],
 };

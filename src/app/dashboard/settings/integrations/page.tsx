@@ -11,12 +11,7 @@ DATABASE_URL="mysql://username:password@localhost:3306/skillbridge_db"
 JWT_SECRET="replace-with-a-strong-random-secret"
 APP_URL="http://localhost:3000"
 
-# Google Gemini AI (Primary) & Optional OpenAI Fallback
-GEMINI_API_KEY=""
-GEMINI_MODEL="gemini-2.5-flash"
-GEMINI_FALLBACK_MODEL="gemini-2.5-flash-lite"
-OPENAI_API_KEY=""
-OPENAI_MODEL="gpt-4o-mini"
+# SkillBridge AI Engine Configuration
 AI_DEMO_MODE="false"
 
 # Google OAuth 2.0
@@ -72,8 +67,8 @@ export default function SettingsIntegrationsPage() {
 
   const rows = [
     { key: "hasDatabase", label: "MySQL / TiDB Database", env: "DATABASE_URL" },
-    { key: "hasGemini", label: "Google Gemini AI", env: "GEMINI_API_KEY" },
-    { key: "hasOpenAI", label: "OpenAI Optional Fallback", env: "OPENAI_API_KEY" },
+    { key: "hasGemini", label: "SkillBridge AI Primary Engine", env: "Server AI Key" },
+    { key: "hasOpenAI", label: "SkillBridge AI Secondary Engine", env: "Optional Fallback Key" },
     { key: "hasGoogleOAuth", label: "Google OAuth 2.0", env: "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET" },
     { key: "hasGithub", label: "GitHub Token (Higher Rate Limit)", env: "GITHUB_TOKEN" },
     { key: "hasSmtp", label: "SMTP Password Reset Email", env: "SMTP_HOST / SMTP_USER / SMTP_PASS" },

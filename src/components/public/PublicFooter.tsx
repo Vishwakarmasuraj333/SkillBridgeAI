@@ -21,8 +21,8 @@ export function PublicFooter() {
               <li><Link href="/features" className="sb-footer-link hover:text-primary">Features</Link></li>
               <li><Link href="/solutions" className="sb-footer-link hover:text-primary">Solutions</Link></li>
               <li><Link href="/pricing" className="sb-footer-link hover:text-primary">Pricing</Link></li>
-              <li><Link href="/dashboard/github-analyzer" className="sb-footer-link hover:text-primary">GitHub Analyzer</Link></li>
-              <li><Link href="/dashboard/ml-insights" className="sb-footer-link hover:text-primary">ML Research Hub</Link></li>
+              <li><Link href="/login?redirect=%2Fdashboard%2Fgithub-analyzer" className="sb-footer-link hover:text-primary">GitHub Analyzer</Link></li>
+              <li><Link href="/login?redirect=%2Fdashboard%2Fml-insights" className="sb-footer-link hover:text-primary">ML Research Hub</Link></li>
             </ul>
           </div>
 

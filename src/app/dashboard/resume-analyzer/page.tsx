@@ -181,7 +181,7 @@ export default function ResumeAnalyzerPage() {
               <Info className="h-5 w-5 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <p className="font-bold text-sm">Development Mock Mode</p>
-                <p className="leading-relaxed">Using simulated response because no API credentials were configured in your <code>.env</code> file. To use real AI parsing, add your <code>GEMINI_API_KEY</code> or <code>OPENAI_API_KEY</code>.</p>
+                <p className="leading-relaxed">Using simulated response because live AI credentials are not configured on the server.</p>
               </div>
             </div>
           )}

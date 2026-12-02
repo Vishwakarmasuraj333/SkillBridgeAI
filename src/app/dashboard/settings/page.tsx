@@ -418,10 +418,10 @@ export default function SettingsPage() {
                 )}
               </div>
 
-              {/* Gemini */}
+              {/* SkillBridge AI Primary Engine */}
               <div className="space-y-1 bg-black/5 dark:bg-black/25 p-3 rounded-lg border border-border">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span>GEMINI_API_KEY</span>
+                  <span>SkillBridge AI Engine</span>
                   {healthStatus ? (
                     healthStatus.gemini.working ? (
                       <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 rounded text-[10px] font-bold">
@@ -446,19 +446,19 @@ export default function SettingsPage() {
                     </span>
                   )}
                 </div>
-                <p className="text-[9px] text-muted-foreground">Source: Gemini (Primary Provider)</p>
+                <p className="text-[9px] text-muted-foreground">Source: SkillBridge AI (Primary Engine)</p>
                 {healthStatus?.gemini.working && (
-                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Model: {healthStatus.gemini.model}</p>
+                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Mode: SkillBridge AI Pro</p>
                 )}
                 {healthStatus?.gemini.error && (
                   <p className="text-[10px] text-red-500 dark:text-red-400 mt-1 leading-normal">{healthStatus.gemini.error}</p>
                 )}
               </div>
 
-              {/* OpenAI */}
+              {/* Fallback Engine */}
               <div className="space-y-1 bg-black/5 dark:bg-black/25 p-3 rounded-lg border border-border">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span>OPENAI_API_KEY</span>
+                  <span>SkillBridge Secondary Engine</span>
                   {healthStatus ? (
                     healthStatus.openai.working ? (
                       <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 rounded text-[10px] font-bold">
@@ -487,9 +487,9 @@ export default function SettingsPage() {
                     </span>
                   )}
                 </div>
-                <p className="text-[9px] text-muted-foreground">Source: OpenAI (Optional Fallback)</p>
+                <p className="text-[9px] text-muted-foreground">Source: Secondary Fallback (Optional)</p>
                 {healthStatus?.openai.working && (
-                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Model: {healthStatus.openai.model}</p>
+                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Mode: SkillBridge AI Edge</p>
                 )}
                 {healthStatus?.openai.error && (
                   <p className="text-[10px] text-red-500 dark:text-red-400 mt-1 leading-normal font-medium">{healthStatus.openai.error}</p>
@@ -558,11 +558,11 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* Graceful OpenAI message if OpenAI fails but Gemini works */}
+            {/* Graceful fallback note */}
             {((healthStatus && healthStatus.gemini.working && !healthStatus.openai.working) || 
               (healthStatus?.openai.error && healthStatus.openai.error.includes("fallback"))) && (
               <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-[10px] text-emerald-600 dark:text-emerald-400 leading-normal animate-zoom-in">
-                OpenAI quota is unavailable, but Gemini is working and will power all AI features.
+                Secondary AI fallback is inactive, and SkillBridge AI Core is online and powering all features.
               </div>
             )}
 

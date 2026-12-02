@@ -86,10 +86,10 @@ export default function PricingPage() {
               </ul>
             </div>
             <Link
-              href="/dashboard/billing"
+              href="/login?redirect=%2Fdashboard%2Fbilling"
               className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-border bg-secondary font-semibold hover:bg-muted transition-all"
             >
-              <span>View Billing &amp; Config Status</span>
+              <span>Sign In to View Billing</span>
             </Link>
           </div>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, AlertCircle, Loader2, ShieldAlert } from "lucide-react";
@@ -31,6 +31,21 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const target = resolveSafeRedirect(redirectTarget, "/dashboard");
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((res) => {
+        if (active && res.ok) {
+          window.location.replace(target);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [redirectTarget]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

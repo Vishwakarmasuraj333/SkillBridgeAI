@@ -346,7 +346,7 @@ function ResumeBuilderContent() {
           </div>
           <h3 className="text-lg font-bold">Build your first professional resume</h3>
           <p className="text-xs text-muted-foreground max-w-md leading-relaxed">
-            Start from a pre-structured editorial template, import clean Resume JSON, or convert one of your uploaded resumes using Gemini AI.
+            Start from a pre-structured editorial template, import clean Resume JSON, or convert one of your uploaded resumes using SkillBridge AI.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <button
@@ -522,7 +522,7 @@ function ResumeBuilderContent() {
             {createMode === "upload" ? (
               <div className="space-y-4">
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Select one of your uploaded resumes. Gemini AI will structure it into clean, editable JSON ready for any template.
+                  Select one of your uploaded resumes. SkillBridge AI will structure it into clean, editable JSON ready for any template.
                 </p>
 
                 <div className="space-y-2">

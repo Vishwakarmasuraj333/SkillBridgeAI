@@ -212,7 +212,7 @@ export default function CareerRoadmapListWorkspace() {
             <span>Personalized Career Roadmap Generator & Tracker</span>
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Hybrid prerequisite + Gemini roadmap generation with persistent task tracking, version snapshots, progress-based adaptations, and PDF/CSV export.
+            Hybrid prerequisite + AI roadmap generation with persistent task tracking, version snapshots, progress-based adaptations, and PDF/CSV export.
           </p>
         </div>
 
@@ -324,7 +324,7 @@ export default function CareerRoadmapListWorkspace() {
                 onChange={(e) => setDeterministicOnly(e.target.checked)}
                 className="rounded border-border text-emerald-600"
               />
-              Deterministic scoring skeleton only (skip Gemini enrichment)
+              Deterministic scoring skeleton only (skip AI enrichment)
             </label>
             <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300">
               <ShieldAlert className="h-3.5 w-3.5" />

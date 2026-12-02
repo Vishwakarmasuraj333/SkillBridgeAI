@@ -26,7 +26,7 @@ export default function HelpPage() {
             {
               icon: FileText,
               title: "Resume Upload & ATS Rubric",
-              text: "Upload PDF, DOCX, or PNG/JPG/WEBP files up to 10MB, or paste plain resume text. If a PDF is image-scanned, GEMINI_API_KEY enables OCR extraction.",
+              text: "Upload PDF, DOCX, or PNG/JPG/WEBP files up to 10MB, or paste plain resume text. If a PDF is image-scanned, AI OCR fallback enables automatic extraction.",
               href: "/dashboard/resume-upload",
             },
             {
@@ -44,7 +44,7 @@ export default function HelpPage() {
             {
               icon: Settings,
               title: "Environment & Health Checks",
-              text: "Visit Dashboard -> Settings or /status to verify database connectivity, Gemini API health, OAuth, and ML service reachability.",
+              text: "Visit Dashboard -> Settings or /status to verify database connectivity, AI engine health, OAuth, and ML service reachability.",
               href: "/status",
             },
           ].map((item) => {
@@ -56,9 +56,12 @@ export default function HelpPage() {
                 </div>
                 <h2 className="text-lg font-bold">{item.title}</h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">{item.text}</p>
-                <Link href={item.href} className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
+                <Link
+                  href={item.href.startsWith("/dashboard") ? `/login?redirect=${encodeURIComponent(item.href)}` : item.href}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                >
                   <BookOpen className="h-3.5 w-3.5" />
-                  <span>Open Page</span>
+                  <span>{item.href.startsWith("/dashboard") ? "Sign In to Open" : "Open Page"}</span>
                 </Link>
               </div>
             );

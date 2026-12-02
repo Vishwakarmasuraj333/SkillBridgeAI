@@ -822,8 +822,7 @@ export function AssistantWorkspace({
           <div className="mx-4 mt-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-500 flex items-start gap-2.5">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <div>
-              <strong>SkillBridge AI provider is not configured.</strong> Set{" "}
-              <code className="font-mono">GEMINI_API_KEY</code> in <code className="font-mono">.env</code> and restart the server to enable live streaming responses.{" "}
+              <strong>SkillBridge AI provider is not configured.</strong> Configure server AI credentials in Settings and restart the server to enable live streaming responses.{" "}
               <Link href="/dashboard/settings/integrations" className="underline font-semibold">
                 Check Integrations →
               </Link>

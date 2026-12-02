@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 const FAQ_ITEMS = [
   {
     q: "How is the ATS score calculated?",
-    a: "It combines a deterministic 100-point rubric (contact links, standard headings, word count range, quantified metrics, action verbs, and bullet formatting) with semantic Gemini evaluation when configured.",
+    a: "It combines a deterministic 100-point rubric (contact links, standard headings, word count range, quantified metrics, action verbs, and bullet formatting) with semantic AI evaluation when configured.",
   },
   {
     q: "Can I export my built resume to PDF?",

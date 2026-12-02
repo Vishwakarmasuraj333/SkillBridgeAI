@@ -115,9 +115,9 @@ export default function StatusPage() {
                       : "Offline / not started",
                 },
                 {
-                  name: "Google Gemini AI",
+                  name: "SkillBridge AI Engine",
                   ok: data.services.aiGemini.configured,
-                  detail: data.services.aiGemini.configured ? "API key configured" : "GEMINI_API_KEY not configured",
+                  detail: data.services.aiGemini.configured ? "AI engine configured" : "Server AI engine not configured",
                 },
                 {
                   name: "Google OAuth 2.0",

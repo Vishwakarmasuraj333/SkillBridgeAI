@@ -441,7 +441,7 @@ export default function InterviewCoachPage() {
                 <div className="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-4 flex items-start gap-3 text-xs text-amber-600 dark:text-amber-400">
                   <Info className="h-5 w-5 shrink-0 mt-0.5" />
                   <p>
-                    Development demo mode active. Configure <code>GEMINI_API_KEY</code> for live interview sets.
+                    Development demo mode active. Configure server AI credentials to generate live interview sets.
                   </p>
                 </div>
               )}

@@ -407,8 +407,8 @@ export default function ResumeUploadPage() {
                     <p>Mime: {debugInfo.mimeType}</p>
                     <p>Size: {((debugInfo.size ?? 0) / 1024 / 1024).toFixed(3)} MB</p>
                     <p>pdf-parse chars: {debugInfo.pdfParseTextLength}</p>
-                    <p>Gemini vision attempted: {String(debugInfo.geminiAttempted)}</p>
-                    <p>Gemini vision text length: {debugInfo.geminiTextLength}</p>
+                    <p>AI OCR fallback attempted: {String(debugInfo.geminiAttempted)}</p>
+                    <p>AI OCR extracted length: {debugInfo.geminiTextLength}</p>
                   </div>
                 )}
 
