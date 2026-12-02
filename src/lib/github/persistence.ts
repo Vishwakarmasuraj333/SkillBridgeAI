@@ -15,72 +15,123 @@ export async function upsertGitHubSnapshots(
   repos: GitHubRepoApiRecord[],
   fetchedAtIso: string
 ) {
+  if (repos.length === 0) return [];
+
   const fetchedAt = new Date(fetchedAtIso);
-  const results = [];
+  const existingRows = await prisma.gitHubRepositorySnapshot.findMany({
+    where: { userId },
+    select: { id: true, owner: true, repo: true },
+  });
+  const existingMap = new Map(
+    existingRows.map((row) => [`${row.owner.toLowerCase()}/${row.repo.toLowerCase()}`, row.id])
+  );
+
+  const toCreate: Array<{
+    userId: string;
+    githubId: number;
+    owner: string;
+    repo: string;
+    fullName: string;
+    repoUrl: string;
+    description: string | null;
+    defaultBranch: string;
+    visibility: string;
+    isPrivate: boolean;
+    isFork: boolean;
+    isArchived: boolean;
+    primaryLanguage: string | null;
+    sizeKb: number;
+    stars: number;
+    forks: number;
+    openIssues: number;
+    license: string | null;
+    topics: string[];
+    repoCreatedAt: Date | null;
+    repoUpdatedAt: Date | null;
+    pushedAt: Date | null;
+    lastFetchedAt: Date;
+  }> = [];
+
+  const toUpdate: Array<{
+    id: string;
+    data: {
+      githubId: number;
+      fullName: string;
+      repoUrl: string;
+      description: string | null;
+      defaultBranch: string;
+      visibility: string;
+      isPrivate: boolean;
+      isFork: boolean;
+      isArchived: boolean;
+      primaryLanguage: string | null;
+      sizeKb: number;
+      stars: number;
+      forks: number;
+      openIssues: number;
+      license: string | null;
+      topics: string[];
+      repoCreatedAt: Date | null;
+      repoUpdatedAt: Date | null;
+      pushedAt: Date | null;
+      lastFetchedAt: Date;
+    };
+  }> = [];
 
   for (const r of repos) {
     const owner = r.owner?.login || r.full_name.split("/")[0] || "";
     const repo = r.name;
-    const saved = await prisma.gitHubRepositorySnapshot.upsert({
-      where: {
-        userId_owner_repo: {
-          userId,
-          owner,
-          repo,
-        },
-      },
-      update: {
-        githubId: r.id,
-        fullName: r.full_name,
-        repoUrl: r.html_url,
-        description: r.description,
-        defaultBranch: r.default_branch || "main",
-        visibility: r.private ? "private" : "public",
-        isPrivate: r.private,
-        isFork: r.fork,
-        isArchived: r.archived,
-        primaryLanguage: r.language,
-        sizeKb: r.size,
-        stars: r.stargazers_count,
-        forks: r.forks_count,
-        openIssues: r.open_issues_count,
-        license: r.license?.spdx_id || r.license?.name || null,
-        topics: r.topics || [],
-        repoCreatedAt: r.created_at ? new Date(r.created_at) : null,
-        repoUpdatedAt: r.updated_at ? new Date(r.updated_at) : null,
-        pushedAt: r.pushed_at ? new Date(r.pushed_at) : null,
-        lastFetchedAt: fetchedAt,
-      },
-      create: {
-        userId,
-        githubId: r.id,
-        owner,
-        repo,
-        fullName: r.full_name,
-        repoUrl: r.html_url,
-        description: r.description,
-        defaultBranch: r.default_branch || "main",
-        visibility: r.private ? "private" : "public",
-        isPrivate: r.private,
-        isFork: r.fork,
-        isArchived: r.archived,
-        primaryLanguage: r.language,
-        sizeKb: r.size,
-        stars: r.stargazers_count,
-        forks: r.forks_count,
-        openIssues: r.open_issues_count,
-        license: r.license?.spdx_id || r.license?.name || null,
-        topics: r.topics || [],
-        repoCreatedAt: r.created_at ? new Date(r.created_at) : null,
-        repoUpdatedAt: r.updated_at ? new Date(r.updated_at) : null,
-        pushedAt: r.pushed_at ? new Date(r.pushed_at) : null,
-        lastFetchedAt: fetchedAt,
-      },
-    });
-    results.push(saved);
+    const baseFields = {
+      githubId: r.id,
+      fullName: r.full_name,
+      repoUrl: r.html_url,
+      description: r.description,
+      defaultBranch: r.default_branch || "main",
+      visibility: r.private ? "private" : "public",
+      isPrivate: r.private,
+      isFork: r.fork,
+      isArchived: r.archived,
+      primaryLanguage: r.language,
+      sizeKb: r.size,
+      stars: r.stargazers_count,
+      forks: r.forks_count,
+      openIssues: r.open_issues_count,
+      license: r.license?.spdx_id || r.license?.name || null,
+      topics: r.topics || [],
+      repoCreatedAt: r.created_at ? new Date(r.created_at) : null,
+      repoUpdatedAt: r.updated_at ? new Date(r.updated_at) : null,
+      pushedAt: r.pushed_at ? new Date(r.pushed_at) : null,
+      lastFetchedAt: fetchedAt,
+    };
+
+    const existingId = existingMap.get(`${owner.toLowerCase()}/${repo.toLowerCase()}`);
+    if (existingId) {
+      toUpdate.push({ id: existingId, data: baseFields });
+    } else {
+      toCreate.push({ userId, owner, repo, ...baseFields });
+    }
   }
 
-  return results;
+  if (toCreate.length > 0) {
+    await prisma.gitHubRepositorySnapshot.createMany({
+      data: toCreate,
+      skipDuplicates: true,
+    });
+  }
+
+  for (let i = 0; i < toUpdate.length; i += 10) {
+    const batch = toUpdate.slice(i, i + 10);
+    await prisma.$transaction(
+      batch.map((item) =>
+        prisma.gitHubRepositorySnapshot.update({
+          where: { id: item.id },
+          data: item.data,
+        })
+      )
+    );
+  }
+
+  return existingRows;
 }
 
 export async function findFreshCachedScan(
