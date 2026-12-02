@@ -41,6 +41,56 @@ import type {
 
 const DEFAULT_USERNAME = "";
 
+function extractGitHubInputTarget(
+  raw: string
+):
+  | { kind: "user"; owner: string }
+  | { kind: "repo"; owner: string; repo: string; repoUrl: string }
+  | null {
+  const cleaned = raw.trim();
+  if (!cleaned) return null;
+
+  const noAt = cleaned.replace(/^@+/, "");
+  if (/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(noAt)) {
+    return { kind: "user", owner: noAt };
+  }
+
+  let candidate = noAt;
+  if (!candidate.startsWith("http://") && !candidate.startsWith("https://")) {
+    if (candidate.startsWith("github.com/") || candidate.startsWith("www.github.com/")) {
+      candidate = `https://${candidate}`;
+    } else if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\.git)?$/.test(candidate)) {
+      candidate = `https://github.com/${candidate}`;
+    } else {
+      return null;
+    }
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    const host = parsed.hostname.toLowerCase();
+    if (host !== "github.com" && host !== "www.github.com") return null;
+    const segments = parsed.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+    if (segments.length === 1) {
+      return { kind: "user", owner: segments[0].replace(/^@+/, "") };
+    }
+    if (segments.length >= 2) {
+      const owner = segments[0];
+      const repo = segments[1].replace(/\.git$/i, "");
+      return {
+        kind: "repo",
+        owner,
+        repo,
+        repoUrl: `https://github.com/${owner}/${repo}`,
+      };
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
 function getStatusBadgeClass(status: RepoScanStatus) {
   switch (status) {
     case "COMPLETED":
@@ -366,8 +416,16 @@ export function GitHubPortfolioDashboard() {
   const handleValidateUrl = async () => {
     setUrlError("");
     setValidatedRepo(null);
-    if (!repoUrl.trim()) {
-      setUrlError("Enter a GitHub repository URL.");
+    const target = extractGitHubInputTarget(repoUrl);
+    if (!target) {
+      setUrlError("Enter a GitHub username, profile URL, or repository URL (e.g. octocat or https://github.com/owner/repo).");
+      return;
+    }
+    if (target.kind === "user") {
+      setNotice(`Loaded @${target.owner}'s public repositories. Click any repository below to inspect or scan it.`);
+      setLoading(true);
+      setUsernameDraft(null);
+      updateQueryParams({ username: target.owner, page: "1" });
       return;
     }
     setValidatingUrl(true);
@@ -375,7 +433,7 @@ export function GitHubPortfolioDashboard() {
       const res = await fetch("/api/github/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repoUrl }),
+        body: JSON.stringify({ repoUrl: target.repoUrl }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Invalid repository URL.");
@@ -390,8 +448,16 @@ export function GitHubPortfolioDashboard() {
   const handleScanUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     setUrlError("");
-    if (!repoUrl.trim()) {
-      setUrlError("Enter a GitHub repository URL.");
+    const target = extractGitHubInputTarget(repoUrl);
+    if (!target) {
+      setUrlError("Enter a GitHub username, profile URL, or repository URL (e.g. octocat or https://github.com/owner/repo).");
+      return;
+    }
+    if (target.kind === "user") {
+      setNotice(`Loaded @${target.owner}'s public repositories. Select a repository or click Scan All Public Repos.`);
+      setLoading(true);
+      setUsernameDraft(null);
+      updateQueryParams({ username: target.owner, page: "1" });
       return;
     }
     setScanningUrl(true);
@@ -399,7 +465,7 @@ export function GitHubPortfolioDashboard() {
       const res = await fetch("/api/github/scans", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repoUrl, forceRescan: true }),
+        body: JSON.stringify({ repoUrl: target.repoUrl, forceRescan: true }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Repository scan failed.");
@@ -462,11 +528,12 @@ export function GitHubPortfolioDashboard() {
             onSubmit={(e) => {
               e.preventDefault();
               setNotice("");
-              const trimmed = usernameInput.trim().replace(/^@+/, "");
-              if (trimmed) {
+              const target = extractGitHubInputTarget(usernameInput);
+              const resolvedOwner = target ? target.owner : usernameInput.trim().replace(/^@+/, "");
+              if (resolvedOwner) {
                 setLoading(true);
                 setUsernameDraft(null);
-                updateQueryParams({ username: trimmed, page: "1" });
+                updateQueryParams({ username: resolvedOwner, page: "1" });
               }
             }}
             className="flex items-center gap-1.5"
@@ -796,7 +863,7 @@ export function GitHubPortfolioDashboard() {
                   type="text"
                   value={repoUrl}
                   onChange={(e) => setRepoUrl(e.target.value)}
-                  placeholder="https://github.com/owner/repository"
+                  placeholder="https://github.com/owner/repo or https://github.com/username"
                   className="flex-1 h-10 px-3.5 rounded-xl border border-input bg-background text-xs sm:text-sm"
                 />
                 <button

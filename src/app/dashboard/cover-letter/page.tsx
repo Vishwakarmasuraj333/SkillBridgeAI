@@ -346,7 +346,7 @@ export default function CoverLetterPage() {
                 value={editableContent}
                 onChange={(e) => setEditableContent(e.target.value)}
                 rows={16}
-                className="w-full rounded-xl border border-input bg-black/5 dark:bg-black/25 p-5 text-sm leading-relaxed focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all resize-y font-sans"
+                className="w-full rounded-xl border border-input bg-secondary/40 dark:bg-black/25 p-5 text-sm leading-relaxed focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all resize-y font-sans"
               />
 
               <div className="flex justify-end pt-2">
@@ -390,7 +390,7 @@ export default function CoverLetterPage() {
                   <div
                     key={letter.id}
                     onClick={() => handleSelectPrevious(letter)}
-                    className="p-3.5 rounded-xl border border-border/80 bg-black/5 dark:bg-black/10 hover:border-primary/30 transition-all cursor-pointer flex justify-between items-start gap-2 group"
+                    className="p-3.5 rounded-xl border border-border/80 bg-secondary/40 dark:bg-black/10 hover:border-primary/30 transition-all cursor-pointer flex justify-between items-start gap-2 group"
                   >
                     <div className="overflow-hidden flex-1">
                       <p className="text-xs font-bold group-hover:text-primary transition-colors truncate">

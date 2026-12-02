@@ -476,7 +476,7 @@ export default function ResumeUploadPage() {
             )}
 
             {/* Checkbox for auto-analysis options */}
-            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-black/5 dark:bg-black/25 border border-border w-fit">
+            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-secondary/45 dark:bg-black/25 border border-border w-fit">
               <input
                 type="checkbox"
                 id="auto-analyze"
@@ -492,7 +492,7 @@ export default function ResumeUploadPage() {
             {activeTab === "file" ? (
               <form onSubmit={handleUploadSubmit} className="space-y-6">
                 {/* Upload Dropzone */}
-                <div className="border-2 border-dashed border-border rounded-2xl p-12 text-center hover:border-primary/50 transition-all bg-black/5 dark:bg-black/15 relative">
+                <div className="border-2 border-dashed border-border rounded-2xl p-12 text-center hover:border-primary/50 transition-all bg-secondary/40 dark:bg-black/15 relative">
                   <input
                     type="file"
                     id="file-input"
@@ -623,7 +623,7 @@ export default function ResumeUploadPage() {
                 {resumes.map((resume) => (
                   <div
                     key={resume.id}
-                    className="p-4 rounded-xl border border-border bg-black/5 dark:bg-black/25 flex gap-3 hover:border-primary/20 transition-all justify-between items-start"
+                    className="p-4 rounded-xl border border-border bg-secondary/45 dark:bg-black/25 flex gap-3 hover:border-primary/30 transition-all justify-between items-start"
                   >
                     <div className="flex gap-3 overflow-hidden">
                       <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
@@ -636,7 +636,19 @@ export default function ResumeUploadPage() {
                         <div className="flex flex-col gap-1 mt-1 text-[10px] text-muted-foreground font-medium">
                           <div className="flex items-center gap-1.5">
                             <Cpu className="h-3 w-3 text-primary" />
-                            <span className="capitalize">{resume.extractionMethod || "unknown"}</span>
+                            <span>
+                              {resume.extractionMethod === "gemini-pdf-vision"
+                                ? "AI Vision OCR"
+                                : resume.extractionMethod === "gemini-image-vision"
+                                ? "AI Image OCR"
+                                : resume.extractionMethod === "pdf-parse"
+                                ? "PDF Text Parser"
+                                : resume.extractionMethod === "mammoth-docx"
+                                ? "DOCX Parser"
+                                : resume.extractionMethod === "manual-text"
+                                ? "Pasted Text"
+                                : resume.extractionMethod || "Parsed Document"}
+                            </span>
                           </div>
                           {resume.textLength !== undefined && (
                             <p className="font-mono text-[9px]">{resume.textLength} chars</p>
@@ -678,7 +690,7 @@ export default function ResumeUploadPage() {
                       ) : (
                         <button
                           onClick={() => setConfirmDeleteId(resume.id)}
-                          className="p-2 rounded-lg text-muted-foreground hover:text-red-400 hover:bg-red-500/5 transition-all cursor-pointer bg-card border border-border"
+                          className="p-2 rounded-lg text-foreground/75 hover:text-destructive hover:bg-destructive/10 transition-all cursor-pointer bg-card border border-border"
                           title="Delete resume"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -716,7 +728,7 @@ export default function ResumeUploadPage() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto bg-black/5 dark:bg-black/30 p-4 rounded-xl border border-border text-sm text-muted-foreground leading-relaxed font-mono whitespace-pre-wrap">
+            <div className="flex-1 overflow-y-auto bg-secondary/45 dark:bg-black/30 p-4 rounded-xl border border-border text-sm text-foreground/85 leading-relaxed font-mono whitespace-pre-wrap">
               {loadingPreview ? (
                 <div className="flex flex-col items-center justify-center py-24 gap-3">
                   <Loader2 className="h-8 w-8 text-primary animate-spin" />

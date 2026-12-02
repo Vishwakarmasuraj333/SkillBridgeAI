@@ -22,11 +22,15 @@ function applyThemeClass(next: ThemeMode) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   if (next === "light") {
+    root.classList.remove("dark");
     root.classList.add("light-theme");
+    document.body.classList.remove("dark");
     document.body.classList.add("light-theme");
     root.style.colorScheme = "light";
   } else {
+    root.classList.add("dark");
     root.classList.remove("light-theme");
+    document.body.classList.add("dark");
     document.body.classList.remove("light-theme");
     root.style.colorScheme = "dark";
   }

@@ -200,8 +200,8 @@ export function AmbientHeroBackground() {
             ? `rgba(5, 150, 105, ${alpha.toFixed(3)})`
             : `rgba(209, 250, 229, ${alpha.toFixed(3)})`
           : isLight
-          ? `rgba(6, 95, 70, ${(alpha * 0.8).toFixed(3)})`
-          : `rgba(16, 185, 129, ${(alpha * 0.9).toFixed(3)})`;
+            ? `rgba(6, 95, 70, ${(alpha * 0.8).toFixed(3)})`
+            : `rgba(16, 185, 129, ${(alpha * 0.9).toFixed(3)})`;
         ctx.fill();
       }
 
@@ -280,18 +280,16 @@ export function AmbientHeroBackground() {
 
       {/* Ambient forest-green & emerald radial light fields */}
       <div
-        className={`sb-ambient-orb-a absolute -top-32 left-1/2 -translate-x-1/2 h-[28rem] w-[48rem] max-w-[120vw] rounded-full blur-3xl ${
-          isLight ? "opacity-20" : "opacity-35"
-        }`}
+        className={`sb-ambient-orb-a absolute -top-32 left-1/2 -translate-x-1/2 h-[28rem] w-[48rem] max-w-[120vw] rounded-full blur-3xl ${isLight ? "opacity-20" : "opacity-35"
+          }`}
         style={{
           background:
             "radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.36), rgba(8, 127, 91, 0.14) 55%, transparent 75%)",
         }}
       />
       <div
-        className={`sb-ambient-orb-b absolute top-28 -right-24 h-80 w-96 rounded-full blur-3xl ${
-          isLight ? "opacity-15" : "opacity-25"
-        }`}
+        className={`sb-ambient-orb-b absolute top-28 -right-24 h-80 w-96 rounded-full blur-3xl ${isLight ? "opacity-15" : "opacity-25"
+          }`}
         style={{
           background:
             "radial-gradient(circle, rgba(8, 127, 91, 0.34), rgba(16, 185, 129, 0.08) 60%, transparent 80%)",

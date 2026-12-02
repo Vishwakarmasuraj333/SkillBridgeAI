@@ -415,7 +415,7 @@ function ResumeBuilderContent() {
                   </div>
                 </div>
 
-                <div className="p-4 border-t border-border bg-black/5 dark:bg-black/10 flex gap-2 justify-between items-center">
+                <div className="p-4 border-t border-border bg-secondary/35 dark:bg-black/10 flex gap-2 justify-between items-center">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"

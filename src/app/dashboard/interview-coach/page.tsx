@@ -605,7 +605,7 @@ export default function InterviewCoachPage() {
                     key={session.id}
                     type="button"
                     onClick={() => handleSelectPrevious(session)}
-                    className="p-3.5 rounded-xl border border-border/80 bg-secondary/20 hover:border-primary/40 transition-all cursor-pointer flex justify-between items-start gap-2 text-left group"
+                    className="p-3.5 rounded-xl border border-border bg-secondary/45 dark:bg-secondary/20 hover:border-primary/40 transition-all cursor-pointer flex justify-between items-start gap-2 text-left group"
                   >
                     <div className="overflow-hidden flex-1">
                       <p className="text-xs font-bold group-hover:text-primary transition-colors truncate">

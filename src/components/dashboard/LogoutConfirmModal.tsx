@@ -56,9 +56,14 @@ export default function LogoutConfirmModal({
       />
 
       {/* Modal Card container */}
-      <div className="relative bg-card border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl overflow-hidden transition-all duration-300 transform scale-100 flex flex-col gap-4 text-left">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="logout-modal-title"
+        className="relative bg-card text-card-foreground border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl overflow-hidden transition-all duration-300 transform scale-100 flex flex-col gap-4 text-left"
+      >
         <div>
-          <h2 className="text-xl font-bold text-white tracking-tight">
+          <h2 id="logout-modal-title" className="text-xl font-bold text-foreground tracking-tight">
             Sign out of SkillBridge AI?
           </h2>
           <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
@@ -80,7 +85,7 @@ export default function LogoutConfirmModal({
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="px-4 py-2.5 text-sm font-semibold rounded-xl border border-border text-white hover:bg-secondary/50 focus:ring-2 focus:ring-primary focus:outline-none transition-all disabled:opacity-50"
+            className="px-4 py-2.5 text-sm font-semibold rounded-xl border border-border bg-secondary/70 text-foreground hover:bg-secondary focus:ring-2 focus:ring-primary focus:outline-none transition-all disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
@@ -88,7 +93,7 @@ export default function LogoutConfirmModal({
             type="button"
             onClick={handleSignOut}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl bg-red-600 hover:bg-red-700 text-white focus:ring-2 focus:ring-red-500 focus:outline-none transition-all disabled:opacity-50 shadow-md shadow-red-950/20"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl bg-red-600 hover:bg-red-700 text-white focus:ring-2 focus:ring-red-500 focus:outline-none transition-all disabled:opacity-50 shadow-md shadow-red-950/20 cursor-pointer"
           >
             {loading ? (
               <>

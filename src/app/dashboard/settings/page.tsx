@@ -248,7 +248,7 @@ export default function SettingsPage() {
                       type="text"
                       value={user.email}
                       disabled
-                      className="block w-full h-11 rounded-xl border border-border bg-black/10 dark:bg-black/30 px-4 text-sm text-muted-foreground cursor-not-allowed"
+                      className="block w-full h-11 rounded-xl border border-border bg-secondary/50 dark:bg-black/30 px-4 text-sm text-muted-foreground cursor-not-allowed"
                     />
                   </div>
 
@@ -281,7 +281,7 @@ export default function SettingsPage() {
                   </div>
                 </form>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-black/5 dark:bg-black/10 p-4 rounded-xl border border-border">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-secondary/45 dark:bg-black/10 p-4 rounded-xl border border-border">
                   <div className="space-y-1">
                     <p className="text-[10px] uppercase font-bold text-muted-foreground">Full Name</p>
                     <p className="text-sm font-semibold">{user.name}</p>
@@ -389,7 +389,7 @@ export default function SettingsPage() {
 
             <div className="space-y-3 pt-2">
               {/* Database */}
-              <div className="space-y-1 bg-black/5 dark:bg-black/25 p-3 rounded-lg border border-border">
+              <div className="space-y-1 bg-secondary/55 dark:bg-black/25 p-3 rounded-lg border border-border">
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span>DATABASE_URL</span>
                   {healthStatus ? (
@@ -419,7 +419,7 @@ export default function SettingsPage() {
               </div>
 
               {/* SkillBridge AI Primary Engine */}
-              <div className="space-y-1 bg-black/5 dark:bg-black/25 p-3 rounded-lg border border-border">
+              <div className="space-y-1 bg-secondary/55 dark:bg-black/25 p-3 rounded-lg border border-border">
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span>SkillBridge AI Engine</span>
                   {healthStatus ? (
@@ -456,7 +456,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Fallback Engine */}
-              <div className="space-y-1 bg-black/5 dark:bg-black/25 p-3 rounded-lg border border-border">
+              <div className="space-y-1 bg-secondary/55 dark:bg-black/25 p-3 rounded-lg border border-border">
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span>SkillBridge Secondary Engine</span>
                   {healthStatus ? (
@@ -497,7 +497,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Razorpay Configurations */}
-              <div className="space-y-2.5 bg-black/5 dark:bg-black/25 p-4 rounded-xl border border-border">
+              <div className="space-y-2.5 bg-secondary/55 dark:bg-black/25 p-4 rounded-xl border border-border">
                 <div className="flex justify-between items-center text-xs font-semibold">
                   <span>Razorpay API Config</span>
                   <span className={`px-2 py-0.5 text-[10px] font-bold border rounded ${

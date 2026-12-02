@@ -148,7 +148,7 @@ export default function DashboardSidebarClient({
                   className={`sb-nav-item flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl ${
                     isActive
                       ? "bg-primary text-primary-foreground shadow-sm font-semibold"
-                      : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                      : "text-foreground/80 hover:text-foreground hover:bg-secondary/80"
                   } ${collapsed ? "justify-center" : ""}`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -159,32 +159,14 @@ export default function DashboardSidebarClient({
           </nav>
         </div>
 
-        <div className="border-t border-border bg-secondary/20 p-3 space-y-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => toggleTheme(true)}
-            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className={`flex items-center w-full px-3 py-2 text-xs font-semibold rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-secondary transition-all cursor-pointer bg-card ${
-              collapsed ? "justify-center" : "justify-between"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4 text-amber-400" />
-              ) : (
-                <Moon className="h-4 w-4 text-primary" />
-              )}
-              {!collapsed && <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>}
-            </span>
-          </button>
-
+        <div className="border-t border-border bg-secondary/35 p-3 space-y-2.5 shrink-0">
           {!collapsed && (
             <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-border bg-card">
               <div className="p-1.5 rounded-lg bg-primary/10 text-primary shrink-0">
                 <UserIcon className="h-4 w-4" />
               </div>
               <div className="overflow-hidden">
-                <p className="text-xs font-semibold truncate">{user.name}</p>
+                <p className="text-xs font-semibold text-foreground truncate">{user.name}</p>
                 <p className="text-[11px] text-muted-foreground truncate">{user.email}</p>
               </div>
             </div>
@@ -194,7 +176,7 @@ export default function DashboardSidebarClient({
             type="button"
             onClick={() => setShowLogoutModal(true)}
             title="Sign Out"
-            className="flex items-center justify-center gap-2 w-full px-3 py-2 text-xs font-semibold rounded-xl border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all cursor-pointer bg-card"
+            className="flex items-center justify-center gap-2 w-full px-3 py-2 text-xs font-semibold rounded-xl border border-border text-foreground/85 hover:text-destructive hover:bg-destructive/10 hover:border-destructive/30 transition-all cursor-pointer bg-card"
           >
             <LogOut className="h-4 w-4 shrink-0" />
             {!collapsed && <span>Sign Out</span>}
@@ -235,7 +217,7 @@ export default function DashboardSidebarClient({
                       className={`sb-nav-item flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl ${
                         isActive
                           ? "bg-primary text-primary-foreground font-semibold"
-                          : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                          : "text-foreground/80 hover:text-foreground hover:bg-secondary/80"
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
@@ -320,7 +302,21 @@ export default function DashboardSidebarClient({
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => toggleTheme(true)}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-card hover:bg-secondary text-foreground text-xs font-semibold transition-colors cursor-pointer"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4 text-amber-400 shrink-0" />
+              ) : (
+                <Moon className="h-4 w-4 text-primary shrink-0" />
+              )}
+              <span className="hidden sm:inline">{theme === "dark" ? "Light" : "Dark"}</span>
+            </button>
             <Link
               href="/dashboard/resume-upload"
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-sm ${
@@ -330,14 +326,14 @@ export default function DashboardSidebarClient({
               }`}
             >
               <Upload className="h-4 w-4 shrink-0" />
-              <span>Upload Resume</span>
+              <span className="hidden sm:inline">Upload Resume</span>
             </Link>
             <Link
               href="/dashboard/notifications"
               aria-label="Notifications"
               className="relative p-2 rounded-xl border border-border bg-card hover:bg-secondary transition-colors"
             >
-              <Bell className="h-4 w-4 text-muted-foreground" />
+              <Bell className="h-4 w-4 text-foreground/80" />
               {unreadNotifications > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
                   {unreadNotifications}
@@ -346,7 +342,7 @@ export default function DashboardSidebarClient({
             </Link>
             <Link
               href="/dashboard/settings/profile"
-              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border bg-card hover:bg-secondary text-xs font-semibold"
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border bg-card hover:bg-secondary text-foreground text-xs font-semibold"
             >
               <UserIcon className="h-3.5 w-3.5 text-primary" />
               <span className="max-w-[130px] truncate">{user.name}</span>

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #0a100d;
@@ -30,27 +31,27 @@
 
 :root.light-theme,
 body.light-theme {
-  --background: #f5f7f5;
-  --foreground: #141d17;
+  --background: #f4f7f5;
+  --foreground: #0c1712;
   --card: #ffffff;
-  --card-foreground: #141d17;
+  --card-foreground: #0c1712;
   --popover: #ffffff;
-  --popover-foreground: #141d17;
+  --popover-foreground: #0c1712;
   --primary: #059669;
   --primary-hover: #047857;
   --primary-foreground: #ffffff;
-  --secondary: #e8eeea;
-  --secondary-foreground: #141d17;
-  --muted: #eaf0ec;
-  --muted-foreground: #48594f;
+  --secondary: #e8f0ec;
+  --secondary-foreground: #0c1712;
+  --muted: #edf3ef;
+  --muted-foreground: #3c4f45;
   --accent: #10b981;
   --accent-foreground: #ffffff;
   --success: #0f766e;
-  --warning: #b7791f;
-  --destructive: #c2413a;
+  --warning: #b45309;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #cfdcd3;
-  --input: #c6d5cb;
+  --border: #c5d6cc;
+  --input: #b8ccc0;
   --ring: #059669;
   --grid-line-major: rgba(5, 150, 105, 0.14);
   --grid-line-minor: rgba(5, 150, 105, 0.05);
