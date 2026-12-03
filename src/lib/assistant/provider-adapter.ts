@@ -116,3 +116,75 @@ export async function* streamAssistantWithVerifiedProvider(params: {
     params.signal?.removeEventListener("abort", forwardAbort);
   }
 }
+
+/**
+ * Streams via Gemini first (when GEMINI_API_KEY is set), and transparently falls back
+ * to OpenAI if Gemini hits an upstream error before streaming completes.
+ */
+export async function* streamAssistantWithAutoFallback(params: {
+  systemInstruction: string;
+  history: ChatTurnMessage[];
+  userPrompt: string;
+  preferredModel?: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}): AsyncGenerator<
+  | { type: "delta"; text: string; model: string; provider: string }
+  | { type: "done"; model: string; provider: string; usage?: AssistantUsageMetadata }
+> {
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const openAiKey = process.env.OPENAI_API_KEY?.trim();
+  const openAiModel = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+
+  if (hasGemini) {
+    let emittedDelta = false;
+    try {
+      for await (const evt of streamAssistantChat({
+        systemInstruction: params.systemInstruction,
+        history: params.history,
+        userPrompt: params.userPrompt,
+        preferredModel: params.preferredModel,
+        signal: params.signal,
+        timeoutMs: params.timeoutMs,
+      })) {
+        if (evt.type === "delta") {
+          emittedDelta = true;
+          yield { ...evt, provider: "gemini" };
+        } else {
+          yield { ...evt, provider: "gemini" };
+        }
+      }
+      return;
+    } catch (geminiErr) {
+      if (params.signal?.aborted || emittedDelta || !openAiKey) {
+        throw geminiErr;
+      }
+    }
+  }
+
+  if (!openAiKey) {
+    throw new AssistantProviderError(
+      "No AI provider credentials configured on server.",
+      "MISSING_API_KEY",
+      503,
+      false
+    );
+  }
+
+  for await (const evt of streamAssistantWithVerifiedProvider({
+    selected: {
+      id: `openai:${openAiModel}`,
+      provider: "openai",
+      model: openAiModel,
+      label: `OpenAI (${openAiModel})`,
+      supportsStreaming: true,
+    },
+    systemInstruction: params.systemInstruction,
+    history: params.history,
+    userPrompt: params.userPrompt,
+    signal: params.signal,
+    timeoutMs: params.timeoutMs,
+  })) {
+    yield evt;
+  }
+}

@@ -28,9 +28,12 @@ import {
   GraduationCap,
   Loader2,
   Eraser,
+  ImagePlus,
+  Download,
+  Sparkles,
 } from "lucide-react";
 import { SkillBridgeMark } from "@/components/brand/SkillBridgeLogo";
-import { MarkdownMessage } from "./MarkdownMessage";
+import { MarkdownMessage, downloadSvgAsPng, downloadSvgFile } from "./MarkdownMessage";
 
 interface ConversationSummary {
   id: string;
@@ -63,16 +66,27 @@ interface ChatMessageItem {
   feedback?: { rating: "UP" | "DOWN" } | null;
 }
 
+interface GeneratedVisualItem {
+  id: string;
+  title: string;
+  style: string;
+  mode: "raster" | "vector";
+  dataUrl: string;
+  svg?: string;
+  modelUsed: string;
+  createdAt: string;
+}
+
 const WELCOME_SUGGESTIONS = [
   {
-    icon: FileText,
-    title: "Improve my resume bullets",
-    prompt: "Help me rewrite 3 weak software developer resume bullet points into measurable, ATS-friendly impact statements without inventing fake metrics.",
+    icon: GitBranch,
+    title: "Architecture & Flow Diagram",
+    prompt: "Design a production Next.js + MySQL + AI streaming architecture with a Mermaid flowchart diagram and a component comparison table.",
   },
   {
     icon: Code2,
-    title: "Debug & explain code",
-    prompt: "Explain how async/await error handling and AbortController work in Next.js Route Handlers with a clean TypeScript example.",
+    title: "Comparison Table & Code",
+    prompt: "Compare REST vs GraphQL vs tRPC in a clear Markdown table and provide a clean TypeScript Route Handler example with error handling.",
   },
   {
     icon: GraduationCap,
@@ -81,8 +95,8 @@ const WELCOME_SUGGESTIONS = [
   },
   {
     icon: FlaskConical,
-    title: "Interpret ML metrics",
-    prompt: "Explain why Precision, Recall, F1, and PR-AUC matter more than accuracy on imbalanced job fraud datasets.",
+    title: "ML Evaluation Table & Flow",
+    prompt: "Compare Precision, Recall, F1, and PR-AUC in a structured table and draw a Mermaid ML evaluation pipeline diagram.",
   },
 ];
 
@@ -130,8 +144,20 @@ export function AssistantWorkspace({
     payload: Record<string, unknown>;
   } | null>(null);
 
+  // Generated Visuals / Images state
+  const [generatedVisuals, setGeneratedVisuals] = useState<GeneratedVisualItem[]>([]);
+  const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [imagePrompt, setImagePrompt] = useState("");
+  const [imageStyle, setImageStyle] = useState<"architecture" | "diagram" | "infographic" | "illustration">("architecture");
+  const [generatingImage, setGeneratingImage] = useState(false);
+
   const abortControllerRef = useRef<AbortController | null>(null);
   const sendingLockRef = useRef(false);
+  const streamStatsRef = useRef<{
+    receivedMeta: boolean;
+    receivedDelta: boolean;
+    serverAssistantId: string | null;
+  }>({ receivedMeta: false, receivedDelta: false, serverAssistantId: null });
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -287,6 +313,11 @@ export function AssistantWorkspace({
     const decoder = new TextDecoder();
     let buffer = "";
     let currentTargetId = optimisticAssistantId;
+    streamStatsRef.current = {
+      receivedMeta: false,
+      receivedDelta: false,
+      serverAssistantId: null,
+    };
 
     while (true) {
       const { value, done } = await reader.read();
@@ -301,19 +332,22 @@ export function AssistantWorkspace({
         let eventName = "message";
         let dataLine = "";
         for (const line of lines) {
+          if (line.startsWith(":")) continue;
           if (line.startsWith("event:")) eventName = line.slice(6).trim();
           if (line.startsWith("data:")) dataLine += line.slice(5).trim();
         }
         if (!dataLine) continue;
         const payload = JSON.parse(dataLine);
-        const activeId = currentTargetId;
+        const activeTargetId = currentTargetId;
 
         if (eventName === "meta") {
           const serverAssistantId = payload.assistantMessageId as string;
           currentTargetId = serverAssistantId;
+          streamStatsRef.current.receivedMeta = true;
+          streamStatsRef.current.serverAssistantId = serverAssistantId;
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === optimisticAssistantId || m.id === activeId
+              m.id === optimisticAssistantId || m.id === activeTargetId
                 ? {
                     ...m,
                     id: serverAssistantId,
@@ -324,9 +358,10 @@ export function AssistantWorkspace({
           );
         } else if (eventName === "delta") {
           const deltaText = String(payload.text || "");
+          streamStatsRef.current.receivedDelta = true;
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === activeId || m.id === optimisticAssistantId
+              m.id === activeTargetId || m.id === optimisticAssistantId
                 ? { ...m, content: m.content + deltaText, model: payload.model }
                 : m
             )
@@ -334,7 +369,7 @@ export function AssistantWorkspace({
         } else if (eventName === "done") {
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === activeId || m.id === optimisticAssistantId
+              m.id === activeTargetId || m.id === optimisticAssistantId
                 ? {
                     ...m,
                     status: "COMPLETED",
@@ -347,7 +382,7 @@ export function AssistantWorkspace({
         } else if (eventName === "interrupted") {
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === activeId || m.id === optimisticAssistantId
+              m.id === activeTargetId || m.id === optimisticAssistantId
                 ? { ...m, status: "INTERRUPTED" }
                 : m
             )
@@ -356,7 +391,7 @@ export function AssistantWorkspace({
           const msg = String(payload.error || "Assistant generation failed.");
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === activeId || m.id === optimisticAssistantId
+              m.id === activeTargetId || m.id === optimisticAssistantId
                 ? { ...m, status: "FAILED", errorMessage: msg }
                 : m
             )
@@ -461,19 +496,82 @@ export function AssistantWorkspace({
       if (err instanceof Error && err.name === "AbortError") {
         // User stopped stream cleanly
       } else {
-        const msg = err instanceof Error ? err.message : "Network error sending message.";
-        setErrorBanner(msg);
-        // Preserve unsent draft on failure
-        if (!overrideText) {
+        const stats = streamStatsRef.current;
+        const rawMsg = err instanceof Error ? err.message : "";
+        const friendlyMsg =
+          !rawMsg || /network error|failed to fetch|load failed/i.test(rawMsg)
+            ? stats.receivedDelta
+              ? "Stream interrupted mid-reply. Partial text kept below — click Regenerate to retry."
+              : "Connection interrupted briefly. Please retry."
+            : rawMsg;
+        setErrorBanner(friendlyMsg);
+
+        // Preserve unsent draft ONLY if server never accepted the turn
+        if (!overrideText && !stats.receivedMeta) {
           setInput(savedDraft);
           setAttachments(savedAttachments);
         }
-        setMessages((prev) => prev.filter((m) => !m.id.startsWith("temp-assistant-")));
+
+        if (stats.receivedMeta && stats.serverAssistantId) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === stats.serverAssistantId
+                ? {
+                    ...m,
+                    status: stats.receivedDelta ? "INTERRUPTED" : "FAILED",
+                    errorMessage: stats.receivedDelta ? null : friendlyMsg,
+                  }
+                : m
+            )
+          );
+        } else {
+          setMessages((prev) => prev.filter((m) => !m.id.startsWith("temp-assistant-")));
+        }
       }
     } finally {
       setStreaming(false);
       abortControllerRef.current = null;
       sendingLockRef.current = false;
+    }
+  };
+
+  const handleGenerateVisual = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const promptText = imagePrompt.trim();
+    if (!promptText || generatingImage) return;
+
+    setGeneratingImage(true);
+    setErrorBanner("");
+    try {
+      const res = await fetch("/api/assistant/image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: promptText, style: imageStyle }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Unable to generate visual.");
+      }
+      setGeneratedVisuals((prev) => [
+        ...prev,
+        {
+          id: `vis-${Date.now()}`,
+          title: json.title || promptText.slice(0, 70),
+          style: imageStyle,
+          mode: json.mode === "raster" ? "raster" : "vector",
+          dataUrl: json.dataUrl,
+          svg: json.svg,
+          modelUsed: json.modelUsed || "SkillBridge AI Visual",
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      setImageModalOpen(false);
+      setImagePrompt("");
+      setTimeout(scrollToBottom, 80);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Visual generation failed.");
+    } finally {
+      setGeneratingImage(false);
     }
   };
 
@@ -1068,6 +1166,65 @@ export function AssistantWorkspace({
                 );
               })
             )}
+            {generatedVisuals.map((vis) => (
+              <div
+                key={vis.id}
+                className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm animate-fade-up"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border bg-secondary/40 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span className="font-semibold truncate">{vis.title}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium shrink-0">
+                      {vis.style}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {vis.svg && (
+                      <button
+                        type="button"
+                        onClick={() => downloadSvgFile(vis.svg!, `${vis.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.svg`)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-border bg-background hover:bg-secondary text-[11px] font-medium cursor-pointer"
+                      >
+                        <Download className="h-3 w-3" /> SVG
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (vis.svg) {
+                          downloadSvgAsPng(vis.svg, `${vis.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`).catch(() => null);
+                        } else {
+                          const a = document.createElement("a");
+                          a.href = vis.dataUrl;
+                          a.download = `${vis.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`;
+                          a.click();
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-primary-foreground text-[11px] font-semibold cursor-pointer"
+                    >
+                      <Download className="h-3 w-3" /> PNG
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGeneratedVisuals((prev) => prev.filter((item) => item.id !== vis.id))}
+                      aria-label="Close visual"
+                      className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="p-4 flex justify-center bg-background/60">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={vis.dataUrl}
+                    alt={vis.title}
+                    className="max-w-full max-h-[420px] h-auto rounded-xl border border-border/60 shadow-xs"
+                  />
+                </div>
+              </div>
+            ))}
             <div ref={messagesEndRef} />
           </div>
         </div>
@@ -1151,6 +1308,22 @@ export function AssistantWorkspace({
                       <Paperclip className="h-3.5 w-3.5 text-primary" />
                     )}
                     <span className="hidden sm:inline">Attach</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!imagePrompt.trim() && input.trim()) {
+                        setImagePrompt(input.trim());
+                      }
+                      setImageModalOpen(true);
+                    }}
+                    disabled={streaming || generatingImage}
+                    aria-label="Generate visual diagram or image"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-border bg-card hover:bg-secondary text-xs font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5 text-primary" />
+                    <span className="hidden sm:inline">Image / Diagram</span>
                   </button>
 
                   <button
@@ -1269,6 +1442,81 @@ export function AssistantWorkspace({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Visual Image & Diagram Generator Modal */}
+      {imageModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <form
+            onSubmit={handleGenerateVisual}
+            className="max-w-lg w-full p-6 rounded-2xl bg-card border border-border space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ImagePlus className="h-4 w-4 text-primary" />
+                <h3 className="font-bold text-base">Generate Visual Diagram or Image</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImageModalOpen(false)}
+                aria-label="Close modal"
+                className="p-1 rounded-lg hover:bg-secondary text-muted-foreground cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Creates a crisp architecture infographic, system flow illustration, or high-resolution visual you can download as PNG or SVG.
+            </p>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold">Visual Style</label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(["architecture", "diagram", "infographic", "illustration"] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setImageStyle(st)}
+                    className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium capitalize cursor-pointer transition-colors ${
+                      imageStyle === st
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background hover:bg-secondary"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold">Prompt Description</label>
+              <textarea
+                rows={3}
+                required
+                value={imagePrompt}
+                onChange={(e) => setImagePrompt(e.target.value)}
+                placeholder="e.g. Microservices e-commerce architecture with API gateway, Auth service, Redis cache, and MySQL database"
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setImageModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-border text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={generatingImage || imagePrompt.trim().length < 3}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {generatingImage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                <span>{generatingImage ? "Generating..." : "Generate Visual"}</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

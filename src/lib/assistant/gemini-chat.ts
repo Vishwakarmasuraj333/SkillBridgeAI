@@ -52,8 +52,10 @@ export function getGeminiChatConfig() {
         primaryModel,
         fallbackModel,
         "gemini-flash-lite-latest",
-        "gemini-flash-latest",
+        "gemini-3.1-flash-lite",
+        "gemini-3.5-flash-lite",
         "gemini-3-flash-preview",
+        "gemini-flash-latest",
         "gemini-3.1-flash-lite-preview",
       ])
     ),

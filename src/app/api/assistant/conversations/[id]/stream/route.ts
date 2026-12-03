@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -10,8 +11,8 @@ import {
   AssistantProviderError,
   getGeminiChatConfig,
   normalizeGeminiError,
-  streamAssistantChat,
 } from "@/lib/assistant/gemini-chat";
+import { streamAssistantWithAutoFallback } from "@/lib/assistant/provider-adapter";
 import {
   buildBoundedConversationHistory,
   buildTurnPrompt,
@@ -81,11 +82,12 @@ export async function POST(
   }
 
   const config = getGeminiChatConfig();
-  if (!config.configured) {
+  const hasOpenAi = Boolean(process.env.OPENAI_API_KEY?.trim());
+  if (!config.configured && !hasOpenAi) {
     return NextResponse.json(
       {
         error:
-          "GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY in .env to enable SkillBridge AI Assistant.",
+          "AI provider API key is not configured on the server. Add GEMINI_API_KEY or OPENAI_API_KEY in settings.",
         code: "MISSING_API_KEY",
       },
       { status: 503 }
@@ -212,7 +214,7 @@ export async function POST(
           })
         );
 
-        for await (const part of streamAssistantChat({
+        for await (const part of streamAssistantWithAutoFallback({
           systemInstruction: SKILLBRIDGE_ASSISTANT_SYSTEM_PROMPT,
           history,
           userPrompt: turnPrompt,

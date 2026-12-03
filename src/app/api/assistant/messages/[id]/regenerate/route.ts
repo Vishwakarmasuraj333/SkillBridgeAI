@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
@@ -8,8 +9,8 @@ import {
   AssistantProviderError,
   getGeminiChatConfig,
   normalizeGeminiError,
-  streamAssistantChat,
 } from "@/lib/assistant/gemini-chat";
+import { streamAssistantWithAutoFallback } from "@/lib/assistant/provider-adapter";
 import {
   buildBoundedConversationHistory,
   SKILLBRIDGE_ASSISTANT_SYSTEM_PROMPT,
@@ -38,9 +39,10 @@ export async function POST(
   }
 
   const config = getGeminiChatConfig();
-  if (!config.configured) {
+  const hasOpenAi = Boolean(process.env.OPENAI_API_KEY?.trim());
+  if (!config.configured && !hasOpenAi) {
     return NextResponse.json(
-      { error: "GEMINI_API_KEY is not configured on this server.", code: "MISSING_API_KEY" },
+      { error: "AI provider API key is not configured on this server.", code: "MISSING_API_KEY" },
       { status: 503 }
     );
   }
@@ -84,7 +86,7 @@ export async function POST(
           })
         );
 
-        for await (const part of streamAssistantChat({
+        for await (const part of streamAssistantWithAutoFallback({
           systemInstruction: SKILLBRIDGE_ASSISTANT_SYSTEM_PROMPT,
           history,
           userPrompt: lastUser.content,
@@ -158,6 +160,7 @@ export async function POST(
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
     },
   });
 }
