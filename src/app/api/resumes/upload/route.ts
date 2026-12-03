@@ -157,8 +157,8 @@ export async function POST(req: Request) {
       data: {
         userId: user.id,
         action: "UPLOAD_RESUME",
-        message: `Uploaded and parsed resume: ${file.name} using ${method}`,
-        details: `Saved file "${file.name}" with title "${title}". Extracted length: ${text.length} characters.`,
+        message: `Uploaded resume: ${file.name}`,
+        details: `Saved resume "${file.name}" with title "${title}".`,
       },
     });
 

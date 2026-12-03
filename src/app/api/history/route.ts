@@ -1,6 +1,7 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
@@ -108,6 +109,65 @@ export async function GET(req: Request) {
     console.error("Fetch history error:", error);
     return NextResponse.json(
       { error: "Failed to retrieve history items." },
+      { status: 500 }
+    );
+  }
+}
+
+const bulkDeleteHistorySchema = z.object({
+  type: z.enum(["analyses", "cover-letters", "interviews", "logs"]),
+  ids: z.array(z.string().min(1)).max(200).optional(),
+  deleteAll: z.boolean().optional().default(false),
+});
+
+export async function DELETE(req: Request) {
+  try {
+    const user = await getAuthenticatedUser(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => null);
+    const parsed = bulkDeleteHistorySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid bulk delete payload." },
+        { status: 400 }
+      );
+    }
+
+    const { type, ids, deleteAll } = parsed.data;
+    if (!deleteAll && (!ids || ids.length === 0)) {
+      return NextResponse.json(
+        { error: "Select at least one record or pass deleteAll: true." },
+        { status: 400 }
+      );
+    }
+
+    const where = deleteAll
+      ? { userId: user.id }
+      : { id: { in: ids }, userId: user.id };
+
+    let deletedCount = 0;
+    if (type === "analyses") {
+      const res = await prisma.resumeAnalysis.deleteMany({ where });
+      deletedCount = res.count;
+    } else if (type === "cover-letters") {
+      const res = await prisma.coverLetter.deleteMany({ where });
+      deletedCount = res.count;
+    } else if (type === "interviews") {
+      const res = await prisma.interviewQuestion.deleteMany({ where });
+      deletedCount = res.count;
+    } else if (type === "logs") {
+      const res = await prisma.activityLog.deleteMany({ where });
+      deletedCount = res.count;
+    }
+
+    return NextResponse.json({ success: true, deletedCount });
+  } catch (error) {
+    console.error("Bulk delete history error:", error);
+    return NextResponse.json(
+      { error: "Failed to delete history items." },
       { status: 500 }
     );
   }

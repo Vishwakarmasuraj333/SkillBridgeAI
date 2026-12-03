@@ -156,7 +156,7 @@ export default function ResumeUploadPage() {
         throw new Error(data.error || data.message || "Failed to upload resume.");
       }
 
-      setSuccess(`Resume uploaded successfully! Parsed using: ${data.extractionMethod}. Extracted characters: ${data.textLength}`);
+      setSuccess("Resume uploaded successfully and ready for analysis.");
       setUploadedResumeId(data.resume?.id || null);
       setFile(null);
       
@@ -642,17 +642,14 @@ export default function ResumeUploadPage() {
                                 : resume.extractionMethod === "gemini-image-vision"
                                 ? "AI Image OCR"
                                 : resume.extractionMethod === "pdf-parse"
-                                ? "PDF Text Parser"
+                                ? "PDF Document"
                                 : resume.extractionMethod === "mammoth-docx"
-                                ? "DOCX Parser"
+                                ? "DOCX Document"
                                 : resume.extractionMethod === "manual-text"
-                                ? "Pasted Text"
-                                : resume.extractionMethod || "Parsed Document"}
+                                ? "Text Resume"
+                                : "Parsed Resume"}
                             </span>
                           </div>
-                          {resume.textLength !== undefined && (
-                            <p className="font-mono text-[9px]">{resume.textLength} chars</p>
-                          )}
                           <div className="flex items-center gap-1.5 text-[9px]">
                             <Calendar className="h-3 w-3" />
                             <span>{new Date(resume.createdAt).toLocaleDateString()}</span>

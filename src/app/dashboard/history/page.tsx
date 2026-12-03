@@ -73,6 +73,9 @@ export default function HistoryPage() {
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [confirmBulkAction, setConfirmBulkAction] = useState<"selected" | "all" | null>(null);
 
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [interviews, setInterviews] = useState<Interview[]>([]);
@@ -214,6 +217,72 @@ export default function HistoryPage() {
     );
   });
 
+  const visibleRowIds =
+    activeSubTab === "analyses"
+      ? filterAnalyses.map((i) => i.id)
+      : activeSubTab === "cover-letters"
+      ? filterCoverLetters.map((i) => i.id)
+      : activeSubTab === "interviews"
+      ? filterInterviews.map((i) => i.id)
+      : filterLogs.map((i) => i.id);
+
+  const allVisibleSelected =
+    visibleRowIds.length > 0 && visibleRowIds.every((id) => selectedIds.includes(id));
+
+  const toggleRowSelection = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(visibleRowIds);
+    }
+  };
+
+  const handleBulkDelete = async (deleteAll: boolean) => {
+    const type = activeSubTab as "analyses" | "cover-letters" | "interviews" | "logs";
+    if (!deleteAll && selectedIds.length === 0) return;
+
+    setBulkDeleting(true);
+    setError("");
+    try {
+      const response = await fetch("/api/history", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type,
+          ids: deleteAll ? undefined : selectedIds,
+          deleteAll,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Bulk deletion failed.");
+      }
+
+      const removedSet = new Set(deleteAll ? visibleRowIds : selectedIds);
+      if (type === "analyses") {
+        setAnalyses((prev) => (deleteAll ? [] : prev.filter((item) => !removedSet.has(item.id))));
+      } else if (type === "cover-letters") {
+        setCoverLetters((prev) => (deleteAll ? [] : prev.filter((item) => !removedSet.has(item.id))));
+      } else if (type === "interviews") {
+        setInterviews((prev) => (deleteAll ? [] : prev.filter((item) => !removedSet.has(item.id))));
+      } else if (type === "logs") {
+        setActivityLogs((prev) => (deleteAll ? [] : prev.filter((item) => !removedSet.has(item.id))));
+      }
+      setSelectedIds([]);
+      setConfirmBulkAction(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not delete selected items.");
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-8 text-foreground transition-colors duration-300">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -248,6 +317,8 @@ export default function HistoryPage() {
               onClick={() => {
                 setActiveSubTab(tab.id);
                 setConfirmDeleteId(null);
+                setSelectedIds([]);
+                setConfirmBulkAction(null);
               }}
               className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all cursor-pointer shrink-0 ${
                 activeSubTab === tab.id
@@ -276,6 +347,77 @@ export default function HistoryPage() {
         </div>
       </div>
 
+      {/* Bulk Selection & Deletion Action Bar */}
+      {!loading && visibleRowIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-card border border-border">
+          <div className="flex items-center gap-3 text-xs">
+            <label className="inline-flex items-center gap-2 font-semibold cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={allVisibleSelected}
+                onChange={toggleSelectAllVisible}
+                className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+              />
+              <span>Select All ({visibleRowIds.length})</span>
+            </label>
+            {selectedIds.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+                {selectedIds.length} selected
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {confirmBulkAction ? (
+              <div className="flex items-center gap-2 bg-background border border-destructive/30 px-3 py-1.5 rounded-xl text-xs">
+                <span className="font-medium text-destructive">
+                  {confirmBulkAction === "all"
+                    ? `Delete all ${activeSubTab} records?`
+                    : `Delete ${selectedIds.length} selected item(s)?`}
+                </span>
+                <button
+                  type="button"
+                  disabled={bulkDeleting}
+                  onClick={() => handleBulkDelete(confirmBulkAction === "all")}
+                  className="px-2.5 py-1 rounded-lg bg-destructive text-white font-bold hover:opacity-90 cursor-pointer disabled:opacity-50"
+                >
+                  {bulkDeleting ? "Deleting..." : "Confirm"}
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkDeleting}
+                  onClick={() => setConfirmBulkAction(null)}
+                  className="px-2 py-1 rounded-lg border border-border text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={selectedIds.length === 0 || bulkDeleting}
+                  onClick={() => setConfirmBulkAction("selected")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-destructive/35 bg-destructive/10 text-destructive text-xs font-semibold hover:bg-destructive/20 disabled:opacity-40 cursor-pointer transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete Selected ({selectedIds.length})</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkDeleting}
+                  onClick={() => setConfirmBulkAction("all")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-secondary/70 text-foreground text-xs font-semibold hover:bg-destructive hover:text-white hover:border-destructive disabled:opacity-40 cursor-pointer transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete All</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Data display body */}
       <div className="bg-card border border-border rounded-2xl shadow-md overflow-hidden min-h-[300px] flex flex-col justify-between">
         {loading ? (
@@ -298,7 +440,16 @@ export default function HistoryPage() {
                   <table className="w-full text-left text-sm border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-black/5 dark:bg-black/15 text-muted-foreground font-semibold">
-                        <th className="p-4 pl-6">Resume</th>
+                        <th className="p-4 pl-5 w-10">
+                          <input
+                            type="checkbox"
+                            aria-label="Select all ATS scans"
+                            checked={allVisibleSelected}
+                            onChange={toggleSelectAllVisible}
+                            className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                          />
+                        </th>
+                        <th className="p-4">Resume</th>
                         <th className="p-4">Type</th>
                         <th className="p-4 text-center">Score / Match</th>
                         <th className="p-4">Date</th>
@@ -308,7 +459,16 @@ export default function HistoryPage() {
                     <tbody className="divide-y divide-border/60">
                       {filterAnalyses.map((item) => (
                         <tr key={item.id} className="hover:bg-black/5 dark:hover:bg-black/10 transition-colors">
-                          <td className="p-4 pl-6 font-semibold max-w-[180px] truncate" title={item.resumeFilename}>
+                          <td className="p-4 pl-5 w-10">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${item.resumeFilename}`}
+                              checked={selectedIds.includes(item.id)}
+                              onChange={() => toggleRowSelection(item.id)}
+                              className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                            />
+                          </td>
+                          <td className="p-4 font-semibold max-w-[180px] truncate" title={item.resumeFilename}>
                             {item.resumeFilename}
                           </td>
                           <td className="p-4">
@@ -405,7 +565,16 @@ export default function HistoryPage() {
                   <table className="w-full text-left text-sm border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-black/5 dark:bg-black/15 text-muted-foreground font-semibold">
-                        <th className="p-4 pl-6">Title</th>
+                        <th className="p-4 pl-5 w-10">
+                          <input
+                            type="checkbox"
+                            aria-label="Select all cover letters"
+                            checked={allVisibleSelected}
+                            onChange={toggleSelectAllVisible}
+                            className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                          />
+                        </th>
+                        <th className="p-4">Title</th>
                         <th className="p-4">Resume Source</th>
                         <th className="p-4">Target Job</th>
                         <th className="p-4">Date</th>
@@ -415,7 +584,16 @@ export default function HistoryPage() {
                     <tbody className="divide-y divide-border/60">
                       {filterCoverLetters.map((item) => (
                         <tr key={item.id} className="hover:bg-black/5 dark:hover:bg-black/10 transition-colors">
-                          <td className="p-4 pl-6 font-semibold max-w-[200px] truncate">
+                          <td className="p-4 pl-5 w-10">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${item.title}`}
+                              checked={selectedIds.includes(item.id)}
+                              onChange={() => toggleRowSelection(item.id)}
+                              className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                            />
+                          </td>
+                          <td className="p-4 font-semibold max-w-[200px] truncate">
                             {item.title}
                           </td>
                           <td className="p-4 text-muted-foreground truncate max-w-[150px]" title={item.resumeFilename}>
@@ -500,7 +678,16 @@ export default function HistoryPage() {
                   <table className="w-full text-left text-sm border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-black/5 dark:bg-black/15 text-muted-foreground font-semibold">
-                        <th className="p-4 pl-6">Role Target</th>
+                        <th className="p-4 pl-5 w-10">
+                          <input
+                            type="checkbox"
+                            aria-label="Select all interviews"
+                            checked={allVisibleSelected}
+                            onChange={toggleSelectAllVisible}
+                            className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                          />
+                        </th>
+                        <th className="p-4">Role Target</th>
                         <th className="p-4">Resume Source</th>
                         <th className="p-4 text-center">Questions</th>
                         <th className="p-4">Complexity</th>
@@ -510,7 +697,16 @@ export default function HistoryPage() {
                     <tbody className="divide-y divide-border/60">
                       {filterInterviews.map((item) => (
                         <tr key={item.id} className="hover:bg-black/5 dark:hover:bg-black/10 transition-colors">
-                          <td className="p-4 pl-6 font-semibold max-w-[200px] truncate">
+                          <td className="p-4 pl-5 w-10">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${item.role}`}
+                              checked={selectedIds.includes(item.id)}
+                              onChange={() => toggleRowSelection(item.id)}
+                              className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                            />
+                          </td>
+                          <td className="p-4 font-semibold max-w-[200px] truncate">
                             {item.role}
                           </td>
                           <td className="p-4 text-muted-foreground truncate max-w-[150px]" title={item.resumeFilename}>
@@ -587,7 +783,16 @@ export default function HistoryPage() {
                   <table className="w-full text-left text-sm border-collapse">
                     <thead>
                       <tr className="border-b border-border bg-black/5 dark:bg-black/15 text-muted-foreground font-semibold">
-                        <th className="p-4 pl-6">Action / Event</th>
+                        <th className="p-4 pl-5 w-10">
+                          <input
+                            type="checkbox"
+                            aria-label="Select all action logs"
+                            checked={allVisibleSelected}
+                            onChange={toggleSelectAllVisible}
+                            className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                          />
+                        </th>
+                        <th className="p-4">Action / Event</th>
                         <th className="p-4">Details Description</th>
                         <th className="p-4 text-right pr-6">Timestamp</th>
                       </tr>
@@ -595,7 +800,16 @@ export default function HistoryPage() {
                     <tbody className="divide-y divide-border/60">
                       {filterLogs.map((item) => (
                         <tr key={item.id} className="hover:bg-black/5 dark:hover:bg-black/10 transition-colors">
-                          <td className="p-4 pl-6 font-bold text-xs">
+                          <td className="p-4 pl-5 w-10">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select log ${item.action}`}
+                              checked={selectedIds.includes(item.id)}
+                              onChange={() => toggleRowSelection(item.id)}
+                              className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                            />
+                          </td>
+                          <td className="p-4 font-bold text-xs">
                             {item.action}
                           </td>
                           <td className="p-4 text-muted-foreground max-w-[300px] truncate" title={item.details || ""}>
