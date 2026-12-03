@@ -32,18 +32,26 @@ export function ThemeToggleButton({
     <button
       type="button"
       onClick={() => toggleTheme(persistToServer)}
-      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label={
+        isDark
+          ? "Dark mode active, switch to light mode"
+          : "Light mode active, switch to dark mode"
+      }
+      title={
+        isDark
+          ? "Dark mode active — switch to Light mode"
+          : "Light mode active — switch to Dark mode"
+      }
       className={`inline-flex items-center gap-2 p-2 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer ${className}`.trim()}
     >
       {isDark ? (
-        <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
-      ) : (
         <Moon className="h-4 w-4 text-primary" aria-hidden="true" />
+      ) : (
+        <Sun className="h-4 w-4 text-amber-500" aria-hidden="true" />
       )}
       {showLabel && (
         <span className="text-xs font-medium pr-1">
-          {isDark ? "Light" : "Dark"}
+          {isDark ? "Dark" : "Light"}
         </span>
       )}
     </button>

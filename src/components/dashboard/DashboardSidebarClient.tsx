@@ -235,8 +235,12 @@ export default function DashboardSidebarClient({
                 className="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold rounded-xl border border-border bg-background cursor-pointer"
               >
                 <span className="flex items-center gap-2">
-                  {theme === "dark" ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-primary" />}
-                  <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+                  {theme === "dark" ? (
+                    <Moon className="h-4 w-4 text-primary" />
+                  ) : (
+                    <Sun className="h-4 w-4 text-amber-500" />
+                  )}
+                  <span>{theme === "dark" ? "Dark Mode" : "Light Mode"}</span>
                 </span>
               </button>
               <button
@@ -306,16 +310,24 @@ export default function DashboardSidebarClient({
             <button
               type="button"
               onClick={() => toggleTheme(true)}
-              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={
+                theme === "dark"
+                  ? "Dark mode active — switch to Light mode"
+                  : "Light mode active — switch to Dark mode"
+              }
+              aria-label={
+                theme === "dark"
+                  ? "Dark mode active, switch to light mode"
+                  : "Light mode active, switch to dark mode"
+              }
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-card hover:bg-secondary text-foreground text-xs font-semibold transition-colors cursor-pointer"
             >
               {theme === "dark" ? (
-                <Sun className="h-4 w-4 text-amber-400 shrink-0" />
-              ) : (
                 <Moon className="h-4 w-4 text-primary shrink-0" />
+              ) : (
+                <Sun className="h-4 w-4 text-amber-500 shrink-0" />
               )}
-              <span className="hidden sm:inline">{theme === "dark" ? "Light" : "Dark"}</span>
+              <span className="hidden sm:inline">{theme === "dark" ? "Dark" : "Light"}</span>
             </button>
             <Link
               href="/dashboard/resume-upload"
