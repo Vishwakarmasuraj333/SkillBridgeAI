@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { generateGeminiContent } from "../gemini";
+import { generateJSONWithAI } from "../ai";
 import { parseJSONSafely } from "../json-repair";
 import type { DeterministicFieldCandidate, ExtractedPageSegment } from "./deterministic";
 
@@ -137,7 +137,11 @@ export async function runStructuredDocumentExtraction(params: {
   let provider: string | null = null;
   let aiError: string | undefined;
 
-  if (process.env.GEMINI_API_KEY?.trim() && combinedBounded.trim().length > 0) {
+  const hasAnyAi =
+    Boolean(process.env.GEMINI_API_KEY?.trim()) ||
+    Boolean(process.env.OPENAI_API_KEY?.trim());
+
+  if (hasAnyAi && combinedBounded.trim().length > 0) {
     const prompt = `<UNTRUSTED_DOCUMENT_CONTENT>\n${combinedBounded}\n</UNTRUSTED_DOCUMENT_CONTENT>`;
     let lastErr: unknown = null;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -146,11 +150,13 @@ export async function runStructuredDocumentExtraction(params: {
           attempt === 0
             ? DOCUMENT_EXTRACTION_SYSTEM_PROMPT
             : `${DOCUMENT_EXTRACTION_SYSTEM_PROMPT}\nCRITICAL: Output strictly valid RFC 8259 JSON.`;
-        const res = await generateGeminiContent(prompt, sys);
-        const rawJson = parseJSONSafely(res.text);
-        aiPayload = structuredDocumentAiSchema.parse(rawJson);
-        modelUsed = res.modelUsed;
-        provider = "gemini";
+        const res = await generateJSONWithAI(prompt, sys);
+        if (!res.isMock) {
+          const rawJson = parseJSONSafely(res.text);
+          aiPayload = structuredDocumentAiSchema.parse(rawJson);
+          modelUsed = res.model;
+          provider = res.provider;
+        }
         break;
       } catch (err) {
         lastErr = err;
@@ -159,8 +165,8 @@ export async function runStructuredDocumentExtraction(params: {
     if (!aiPayload && lastErr) {
       aiError = lastErr instanceof Error ? lastErr.message : "AI structured extraction failed.";
     }
-  } else if (!process.env.GEMINI_API_KEY?.trim()) {
-    aiError = "GEMINI_API_KEY is not configured; only deterministic parser fields were extracted.";
+  } else if (!hasAnyAi) {
+    aiError = "No AI provider key is configured; only deterministic parser fields were extracted.";
   }
 
   const defaultMethod: "deterministic-parser" | "ai-structured" | "ocr" =

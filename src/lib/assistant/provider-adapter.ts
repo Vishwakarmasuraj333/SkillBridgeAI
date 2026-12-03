@@ -19,25 +19,82 @@ export async function* streamAssistantWithVerifiedProvider(params: {
   | { type: "delta"; text: string; model: string; provider: string }
   | { type: "done"; model: string; provider: string; usage?: AssistantUsageMetadata }
 > {
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const hasOpenAi = Boolean(process.env.OPENAI_API_KEY?.trim());
+
   if (params.selected.provider === "gemini") {
+    let emittedDelta = false;
+    try {
+      for await (const evt of streamAssistantChat({
+        systemInstruction: params.systemInstruction,
+        history: params.history,
+        userPrompt: params.userPrompt,
+        preferredModel: params.selected.model,
+        signal: params.signal,
+        timeoutMs: params.timeoutMs,
+        clientOverride: params.geminiClientOverride,
+      })) {
+        if (evt.type === "delta") {
+          emittedDelta = true;
+          yield { ...evt, provider: "gemini" };
+        } else {
+          yield { ...evt, provider: "gemini" };
+        }
+      }
+      return;
+    } catch (geminiErr) {
+      if (params.signal?.aborted || emittedDelta || params.geminiClientOverride || !hasOpenAi) {
+        throw geminiErr;
+      }
+      // Transparently fall back to OpenAI when Gemini fails before streaming
+      const openAiModel = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+      yield* streamOpenAiVerified({
+        ...params,
+        model: openAiModel,
+      });
+      return;
+    }
+  }
+
+  let openAiEmittedDelta = false;
+  try {
+    for await (const evt of streamOpenAiVerified({
+      ...params,
+      model: params.selected.model,
+    })) {
+      if (evt.type === "delta") {
+        openAiEmittedDelta = true;
+      }
+      yield evt;
+    }
+  } catch (openAiErr) {
+    if (params.signal?.aborted || openAiEmittedDelta || !hasGemini) {
+      throw openAiErr;
+    }
+    // Transparently fall back to Gemini if OpenAI lacks credits/hits 429/fails
     for await (const evt of streamAssistantChat({
       systemInstruction: params.systemInstruction,
       history: params.history,
       userPrompt: params.userPrompt,
-      preferredModel: params.selected.model,
       signal: params.signal,
       timeoutMs: params.timeoutMs,
-      clientOverride: params.geminiClientOverride,
     })) {
-      if (evt.type === "delta") {
-        yield { ...evt, provider: "gemini" };
-      } else {
-        yield { ...evt, provider: "gemini" };
-      }
+      yield { ...evt, provider: "gemini" };
     }
-    return;
   }
+}
 
+async function* streamOpenAiVerified(params: {
+  model: string;
+  systemInstruction: string;
+  history: ChatTurnMessage[];
+  userPrompt: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}): AsyncGenerator<
+  | { type: "delta"; text: string; model: string; provider: string }
+  | { type: "done"; model: string; provider: string; usage?: AssistantUsageMetadata }
+> {
   // Verified OpenAI provider streaming when OPENAI_API_KEY is configured
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
@@ -58,7 +115,7 @@ export async function* streamAssistantWithVerifiedProvider(params: {
   try {
     const stream = await openai.chat.completions.create(
       {
-        model: params.selected.model,
+        model: params.model,
         stream: true,
         messages: [
           { role: "system", content: params.systemInstruction },
@@ -75,11 +132,11 @@ export async function* streamAssistantWithVerifiedProvider(params: {
       }
       const delta = chunk.choices[0]?.delta?.content || "";
       if (delta.length > 0) {
-        yield { type: "delta", text: delta, model: params.selected.model, provider: "openai" };
+        yield { type: "delta", text: delta, model: params.model, provider: "openai" };
       }
     }
 
-    yield { type: "done", model: params.selected.model, provider: "openai" };
+    yield { type: "done", model: params.model, provider: "openai" };
   } catch (err) {
     if (err instanceof AssistantProviderError) throw err;
     if (params.signal?.aborted) {

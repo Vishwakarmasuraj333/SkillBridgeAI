@@ -19,11 +19,12 @@ export default async function AssistantConversationPage({
 
   const { conversationId } = await params;
   const config = getGeminiChatConfig();
+  const aiReady = config.configured || Boolean(process.env.OPENAI_API_KEY?.trim());
 
   return (
     <AssistantWorkspace
       userName={decoded.name}
-      geminiConfigured={config.configured}
+      geminiConfigured={aiReady}
       initialConversationId={conversationId}
     />
   );

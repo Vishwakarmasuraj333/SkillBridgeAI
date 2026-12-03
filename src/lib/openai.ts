@@ -48,7 +48,7 @@ export async function generateOpenAIContent(
   }
 
   const modelName = process.env.OPENAI_MODEL || "gpt-4o-mini";
-  const openai = new OpenAI({ apiKey });
+  const openai = new OpenAI({ apiKey, timeout: 20000 });
 
   const response = await openai.chat.completions.create({
     model: modelName,

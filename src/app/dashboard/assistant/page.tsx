@@ -14,11 +14,12 @@ export default async function AssistantPage() {
   if (!decoded) redirect("/login");
 
   const config = getGeminiChatConfig();
+  const aiReady = config.configured || Boolean(process.env.OPENAI_API_KEY?.trim());
 
   return (
     <AssistantWorkspace
       userName={decoded.name}
-      geminiConfigured={config.configured}
+      geminiConfigured={aiReady}
     />
   );
 }
