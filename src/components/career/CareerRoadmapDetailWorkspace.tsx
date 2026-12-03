@@ -16,6 +16,7 @@ import {
   FolderGit2,
   MessageSquare,
 } from "lucide-react";
+import { RoadmapPhaseFlowDiagram } from "./RoadmapVisualFlow";
 
 interface ResourceDto {
   title: string;
@@ -397,6 +398,19 @@ export default function CareerRoadmapDetailWorkspace({
         </div>
       )}
 
+      {/* Visual Phase Progression Flow */}
+      <RoadmapPhaseFlowDiagram
+        phases={roadmap.phases}
+        onSelectPhase={(phaseId) => {
+          setActiveTab("tasks");
+          setTimeout(() => {
+            document
+              .getElementById(`phase-${phaseId}`)
+              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 50);
+        }}
+      />
+
       {/* Sub-navigation Tabs */}
       <div className="inline-flex rounded-xl border border-border bg-card p-1 gap-1 flex-wrap">
         {[
@@ -423,7 +437,11 @@ export default function CareerRoadmapDetailWorkspace({
       {activeTab === "tasks" && (
         <div className="space-y-5">
           {roadmap.phases.map((phase) => (
-            <div key={phase.id} className="rounded-xl border border-border bg-card p-5 space-y-4">
+            <div
+              key={phase.id}
+              id={`phase-${phase.id}`}
+              className="rounded-2xl border border-border bg-card p-5 space-y-4 transition-all duration-300 hover:border-primary/35 hover:shadow-md scroll-mt-6"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <div>
                   <h2 className="text-sm font-bold">{phase.title}</h2>

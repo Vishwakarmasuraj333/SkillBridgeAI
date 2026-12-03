@@ -18,7 +18,26 @@ export async function GET(
   const { id } = await params;
   const document = await prisma.documentRecord.findFirst({
     where: { id, userId: user.id },
-    include: {
+    select: {
+      id: true,
+      userId: true,
+      originalFileName: true,
+      mimeType: true,
+      detectedFileType: true,
+      sizeBytes: true,
+      sha256Hash: true,
+      storageKey: true,
+      status: true,
+      extractionMethod: true,
+      extractionOutcome: true,
+      pageCount: true,
+      extractedCharCount: true,
+      rawTextPreview: true,
+      retentionExpiresAt: true,
+      errorCode: true,
+      errorMessage: true,
+      createdAt: true,
+      updatedAt: true,
       jobs: { orderBy: { createdAt: "desc" }, take: 5 },
       extractions: {
         orderBy: { createdAt: "desc" },

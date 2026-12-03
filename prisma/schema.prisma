@@ -849,6 +849,7 @@ model DocumentRecord {
   sizeBytes          Int
   sha256Hash         String
   storageKey         String                     @unique
+  fileData           Bytes?                     @db.LongBlob
   status             String                     @default("UPLOADED") // UPLOADED | QUEUED | EXTRACTING | ANALYZING | NEEDS_REVIEW | COMPLETED | FAILED
   extractionMethod   String?
   extractionOutcome  String? // EXTRACTED_TEXT | OCR_TEXT | PARTIALLY_READABLE | PASSWORD_PROTECTED | CORRUPTED | EMPTY | UNSUPPORTED | AI_PROVIDER_FAILED

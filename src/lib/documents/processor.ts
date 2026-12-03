@@ -32,7 +32,9 @@ export async function processDocumentPipeline(params: {
   });
 
   if (existingJob && (existingJob.status === "COMPLETED" || existingJob.status === "NEEDS_REVIEW" || existingJob.status === "EXTRACTING" || existingJob.status === "ANALYZING")) {
-    return { reusedJob: true, job: existingJob, document: doc };
+    const { fileData: _omitted, ...safeDoc } = doc;
+    void _omitted;
+    return { reusedJob: true, job: existingJob, document: safeDoc };
   }
 
   assertValidDocumentTransition(doc.status, "QUEUED");
@@ -65,7 +67,7 @@ export async function processDocumentPipeline(params: {
 
   let buffer: Buffer;
   try {
-    buffer = await readPrivateDocumentBuffer(doc.storageKey);
+    buffer = await readPrivateDocumentBuffer(doc.storageKey, doc.fileData);
   } catch {
     await prisma.$transaction([
       prisma.documentRecord.update({
@@ -240,7 +242,30 @@ export async function processDocumentPipeline(params: {
     });
   });
 
-  const finalDoc = await prisma.documentRecord.findUnique({ where: { id: doc.id } });
+  const finalDoc = await prisma.documentRecord.findUnique({
+    where: { id: doc.id },
+    select: {
+      id: true,
+      userId: true,
+      originalFileName: true,
+      mimeType: true,
+      detectedFileType: true,
+      sizeBytes: true,
+      sha256Hash: true,
+      storageKey: true,
+      status: true,
+      extractionMethod: true,
+      extractionOutcome: true,
+      pageCount: true,
+      extractedCharCount: true,
+      rawTextPreview: true,
+      retentionExpiresAt: true,
+      errorCode: true,
+      errorMessage: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
   const finalJob = await prisma.documentProcessingJob.findUnique({ where: { id: job.id } });
   return { reusedJob: false, job: finalJob, document: finalDoc };
 }

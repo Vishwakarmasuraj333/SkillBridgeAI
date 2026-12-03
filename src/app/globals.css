@@ -86,10 +86,18 @@ body {
   min-height: 100vh;
 }
 
-/* Focus indicators for keyboard accessibility */
-:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/* Focus indicators for keyboard accessibility (inside @layer base so utilities can override cleanly) */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: none;
+  }
 }
 
 /* Custom Scrollbar */
@@ -154,8 +162,32 @@ body {
   }
 }
 
+@keyframes sb-flow-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes sb-float-gentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
 .animate-pulse-subtle {
   animation: pulse-subtle 3.2s infinite ease-in-out;
+}
+
+.animate-flow-dash {
+  stroke-dasharray: 6 8;
+  animation: sb-flow-dash 1.8s linear infinite;
+}
+
+.animate-float-gentle {
+  animation: sb-float-gentle 4.5s ease-in-out infinite;
 }
 
 .animate-fade-up {

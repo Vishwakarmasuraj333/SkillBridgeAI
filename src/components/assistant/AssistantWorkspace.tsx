@@ -852,8 +852,8 @@ export function AssistantWorkspace({
         )}
 
         {/* Messages or Welcome Screen */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
-          <div className="max-w-3xl mx-auto space-y-6">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 pt-7 pb-8">
+          <div className="max-w-3xl mx-auto space-y-5">
             {loadingConv ? (
               <div className="py-16 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1112,7 +1112,7 @@ export function AssistantWorkspace({
               </div>
             )}
 
-            <div className="relative rounded-2xl border border-input bg-background p-2.5 focus-within:border-primary transition-colors">
+            <div className="relative rounded-2xl border border-input bg-background p-3 shadow-sm focus-within:border-primary/70 focus-within:ring-2 focus-within:ring-primary/15 transition-all">
               <textarea
                 rows={2}
                 value={input}
@@ -1126,7 +1126,7 @@ export function AssistantWorkspace({
                 placeholder="Ask SkillBridge AI anything... (Enter to send, Shift+Enter for newline)"
                 aria-label="Message SkillBridge AI Assistant"
                 maxLength={MAX_MESSAGE_CHARS}
-                className="w-full resize-none bg-transparent px-2 py-1 text-sm text-foreground focus:outline-none max-h-40"
+                className="w-full resize-none border-0 bg-transparent px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus-visible:outline-none focus:ring-0 max-h-40"
               />
 
               <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">

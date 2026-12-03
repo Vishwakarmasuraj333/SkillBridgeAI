@@ -23,6 +23,7 @@ export async function GET(
     where: { id, userId: user.id },
     select: {
       storageKey: true,
+      fileData: true,
       mimeType: true,
       originalFileName: true,
     },
@@ -33,7 +34,7 @@ export async function GET(
   }
 
   try {
-    const buffer = await readPrivateDocumentBuffer(document.storageKey);
+    const buffer = await readPrivateDocumentBuffer(document.storageKey, document.fileData);
     const { searchParams } = new URL(req.url);
     const disposition = searchParams.get("download") === "1" ? "attachment" : "inline";
     const safeName = sanitizeDownloadFilename(document.originalFileName);

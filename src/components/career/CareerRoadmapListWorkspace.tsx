@@ -14,7 +14,11 @@ import {
   ArrowRight,
   Download,
   ShieldAlert,
+  Sparkles,
+  Clock,
+  Layers,
 } from "lucide-react";
+import { CareerPipelineDiagram } from "./RoadmapVisualFlow";
 
 interface RoadmapSummaryDto {
   id: string;
@@ -205,52 +209,126 @@ export default function CareerRoadmapListWorkspace() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6 text-foreground">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-            <Compass className="h-6 w-6 text-emerald-600" />
-            <span>Personalized Career Roadmap Generator & Tracker</span>
-          </h1>
-          <p className="text-xs text-muted-foreground mt-1">
-            Hybrid prerequisite + AI roadmap generation with persistent task tracking, version snapshots, progress-based adaptations, and PDF/CSV export.
-          </p>
+      {/* Executive Header Banner */}
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 md:p-6 shadow-xs">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl"
+        />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+              <Sparkles className="h-3 w-3" />
+              <span>Prerequisite DAG + AI Sprint Engine</span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
+              <Compass className="h-6 w-6 text-emerald-600 shrink-0" />
+              <span>Personalized Career Roadmap Generator &amp; Tracker</span>
+            </h1>
+            <p className="text-xs text-muted-foreground max-w-2xl">
+              Hybrid prerequisite graph + AI roadmap synthesis with persistent task tracking, version snapshots, progress-based adaptations, and PDF/CSV export.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/dashboard/career-profile"
+              className="rounded-xl border border-border bg-background/80 px-3.5 py-2 text-xs font-semibold hover:border-primary/40 hover:bg-muted transition-all duration-200 hover:-translate-y-0.5"
+            >
+              Career Profile
+            </Link>
+            <Link
+              href="/dashboard/skill-gap"
+              className="rounded-xl border border-border bg-background/80 px-3.5 py-2 text-xs font-semibold hover:border-primary/40 hover:bg-muted transition-all duration-200 hover:-translate-y-0.5"
+            >
+              Skill Gaps
+            </Link>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Link
-            href="/dashboard/career-profile"
-            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted"
-          >
-            Career Profile
-          </Link>
-          <Link
-            href="/dashboard/skill-gap"
-            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted"
-          >
-            Skill Gaps
-          </Link>
+        {/* Summary Metric Tiles */}
+        <div className="relative z-10 mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-xl border border-border/80 bg-background/70 px-3.5 py-2.5 transition-all duration-200 hover:border-primary/40 hover:-translate-y-0.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Selected Target
+            </p>
+            <p className="text-sm font-bold text-foreground truncate mt-0.5">
+              {targetRole || "Custom Role"}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/80 bg-background/70 px-3.5 py-2.5 transition-all duration-200 hover:border-primary/40 hover:-translate-y-0.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Weekly Commitment
+            </p>
+            <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 mt-0.5">
+              <Clock className="h-3.5 w-3.5" />
+              {Number(weeklyHoursBudget) || 8} hrs / week
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/80 bg-background/70 px-3.5 py-2.5 transition-all duration-200 hover:border-primary/40 hover:-translate-y-0.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Roadmaps Tracked
+            </p>
+            <p className="text-sm font-bold text-foreground flex items-center gap-1.5 mt-0.5">
+              <Layers className="h-3.5 w-3.5 text-cyan-500" />
+              {roadmaps.length} {statusFilter === "ARCHIVED" ? "Archived" : "Active / Paused"}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/80 bg-background/70 px-3.5 py-2.5 transition-all duration-200 hover:border-primary/40 hover:-translate-y-0.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Planning Mode
+            </p>
+            <p className="text-sm font-bold text-foreground mt-0.5">
+              {deterministicOnly ? "Deterministic DAG" : "Hybrid DAG + AI"}
+            </p>
+          </div>
         </div>
       </div>
 
       {/* Generator Card */}
-      <form onSubmit={handleCreate} className="rounded-xl border border-border bg-card p-5 space-y-4">
+      <form
+        onSubmit={handleCreate}
+        className="rounded-2xl border border-border bg-card p-5 md:p-6 space-y-4 shadow-xs transition-colors hover:border-border/90"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Generate New Personalized Roadmap</h2>
+          <h2 className="text-sm font-bold tracking-tight">Generate New Personalized Roadmap</h2>
           <span className="text-[11px] text-muted-foreground">
-            Supports custom roles & combines Career Profile + Verified Assessments
+            Supports custom roles &amp; combines Career Profile + Verified Assessments
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-4 space-y-1">
-            <label className="text-xs font-medium">Target Role (or Custom Role)</label>
+        {/* Quick Role Preset Chips */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] text-muted-foreground mr-1">Quick tracks:</span>
+          {ROLE_OPTIONS.slice(0, 6).map((preset) => {
+            const active = targetRole.toLowerCase() === preset.toLowerCase();
+            return (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setTargetRole(preset)}
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all duration-200 cursor-pointer ${
+                  active
+                    ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                    : "border-border bg-background/70 text-muted-foreground hover:text-foreground hover:border-primary/40 hover:-translate-y-0.5"
+                }`}
+              >
+                {preset}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+          <div className="md:col-span-4 space-y-1.5">
+            <label className="text-xs font-semibold">Target Role (or Custom Role)</label>
             <input
               list="roadmap-role-presets"
               required
               value={targetRole}
               onChange={(e) => setTargetRole(e.target.value)}
               placeholder="e.g. Full Stack Developer"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs transition-all focus:outline-none focus-visible:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
             <datalist id="roadmap-role-presets">
               {ROLE_OPTIONS.map((r) => (
@@ -259,8 +337,8 @@ export default function CareerRoadmapListWorkspace() {
             </datalist>
           </div>
 
-          <div className="md:col-span-3 space-y-1">
-            <label className="text-xs font-medium">Goal Type</label>
+          <div className="md:col-span-3 space-y-1.5">
+            <label className="text-xs font-semibold">Goal Type</label>
             <select
               value={goalType}
               onChange={(e) =>
@@ -268,7 +346,7 @@ export default function CareerRoadmapListWorkspace() {
                   e.target.value as "ROLE_TRANSITION" | "UPSKILL" | "JOB_SPECIFIC" | "CUSTOM"
                 )
               }
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs transition-all focus:outline-none focus-visible:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             >
               <option value="ROLE_TRANSITION">Role Transition</option>
               <option value="UPSKILL">Targeted Upskilling</option>
@@ -277,45 +355,45 @@ export default function CareerRoadmapListWorkspace() {
             </select>
           </div>
 
-          <div className="md:col-span-2 space-y-1">
-            <label className="text-xs font-medium">Hours / Week</label>
+          <div className="md:col-span-2 space-y-1.5">
+            <label className="text-xs font-semibold">Hours / Week</label>
             <input
               type="number"
               min={1}
               max={80}
               value={weeklyHoursBudget}
               onChange={(e) => setWeeklyHoursBudget(Number(e.target.value))}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs transition-all focus:outline-none focus-visible:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </div>
 
-          <div className="md:col-span-3 space-y-1">
-            <label className="text-xs font-medium">Additional Skills (optional)</label>
+          <div className="md:col-span-3 space-y-1.5">
+            <label className="text-xs font-semibold">Additional Skills (optional)</label>
             <input
               value={skillsInput}
               onChange={(e) => setSkillsInput(e.target.value)}
               placeholder="Git, TypeScript, SQL"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs transition-all focus:outline-none focus-visible:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <input
             value={learningGoals}
             onChange={(e) => setLearningGoals(e.target.value)}
             placeholder="Specific learning goals (optional, e.g. harden REST auth & testing)"
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs transition-all focus:outline-none focus-visible:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
           <input
             value={constraints}
             onChange={(e) => setConstraints(e.target.value)}
             placeholder="Schedule or resource constraints (optional, e.g. free official docs only)"
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs transition-all focus:outline-none focus-visible:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-4">
             <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
               <input
@@ -335,7 +413,7 @@ export default function CareerRoadmapListWorkspace() {
           <button
             type="submit"
             disabled={creating}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 transition-all duration-200 cursor-pointer"
           >
             {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
             Generate Roadmap
@@ -343,16 +421,23 @@ export default function CareerRoadmapListWorkspace() {
         </div>
 
         {error && (
-          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
             {error}
           </div>
         )}
         {notice && (
-          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-300">
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-300">
             {notice}
           </div>
         )}
       </form>
+
+      {/* Visual Architecture & Interactive Stage Flow Diagram */}
+      <CareerPipelineDiagram
+        targetRole={targetRole}
+        goalType={goalType}
+        weeklyHoursBudget={Number(weeklyHoursBudget) || 8}
+      />
 
       {/* Roadmaps List */}
       <div className="space-y-3">
@@ -401,7 +486,7 @@ export default function CareerRoadmapListWorkspace() {
               return (
                 <div
                   key={rm.id}
-                  className="rounded-xl border border-border bg-card p-5 space-y-3 flex flex-col justify-between"
+                  className="group rounded-2xl border border-border bg-card p-5 space-y-3 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:border-primary/45 hover:shadow-lg"
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">

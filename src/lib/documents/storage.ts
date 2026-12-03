@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import fs from "fs/promises";
+import os from "os";
 import path from "path";
 
 export function getDocumentLimits() {
@@ -55,29 +56,72 @@ export function resolveSafeStoragePath(storageKey: string): string {
   return resolved;
 }
 
-export async function savePrivateDocumentBuffer(storageKey: string, buffer: Buffer): Promise<void> {
-  const root = getDocumentStorageRoot();
-  await fs.mkdir(root, { recursive: true });
-  const targetPath = resolveSafeStoragePath(storageKey);
-  await fs.writeFile(targetPath, buffer, { mode: 0o600 });
+function resolveTmpStoragePath(storageKey: string): string {
+  const baseName = path.basename(storageKey);
+  if (!baseName || baseName !== storageKey || storageKey.includes("..") || storageKey.includes("/") || storageKey.includes("\\")) {
+    throw new Error("Invalid document storage key.");
+  }
+  const tmpRoot = path.join(os.tmpdir(), "skillbridge-documents");
+  return path.join(tmpRoot, baseName);
 }
 
-export async function readPrivateDocumentBuffer(storageKey: string): Promise<Buffer> {
+function isReadOnlyOrPermError(err: unknown): boolean {
+  const code = (err as { code?: string })?.code;
+  return code === "EROFS" || code === "EACCES" || code === "EPERM";
+}
+
+export async function savePrivateDocumentBuffer(storageKey: string, buffer: Buffer): Promise<void> {
   const targetPath = resolveSafeStoragePath(storageKey);
-  return fs.readFile(targetPath);
+  try {
+    const root = getDocumentStorageRoot();
+    await fs.mkdir(root, { recursive: true });
+    await fs.writeFile(targetPath, buffer, { mode: 0o600 });
+  } catch (err) {
+    if (!isReadOnlyOrPermError(err)) {
+      throw err;
+    }
+    const tmpPath = resolveTmpStoragePath(storageKey);
+    await fs.mkdir(path.dirname(tmpPath), { recursive: true });
+    await fs.writeFile(tmpPath, buffer, { mode: 0o600 });
+  }
+}
+
+export async function readPrivateDocumentBuffer(
+  storageKey: string,
+  fallbackDbBytes?: Uint8Array | Buffer | null
+): Promise<Buffer> {
+  const targetPath = resolveSafeStoragePath(storageKey);
+  try {
+    return await fs.readFile(targetPath);
+  } catch {
+    const tmpPath = resolveTmpStoragePath(storageKey);
+    try {
+      return await fs.readFile(tmpPath);
+    } catch (tmpErr) {
+      if (fallbackDbBytes && fallbackDbBytes.length > 0) {
+        return Buffer.from(fallbackDbBytes);
+      }
+      throw tmpErr;
+    }
+  }
 }
 
 export async function deletePrivateDocumentFile(storageKey: string): Promise<boolean> {
-  try {
-    const targetPath = resolveSafeStoragePath(storageKey);
-    await fs.unlink(targetPath);
-    return true;
-  } catch (err: unknown) {
-    if ((err as { code?: string })?.code === "ENOENT") {
-      return false;
+  let deleted = false;
+  const paths = [resolveSafeStoragePath(storageKey), resolveTmpStoragePath(storageKey)];
+  for (const filePath of paths) {
+    try {
+      await fs.unlink(filePath);
+      deleted = true;
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === "ENOENT" || isReadOnlyOrPermError(err)) {
+        continue;
+      }
+      throw err;
     }
-    throw err;
   }
+  return deleted;
 }
 
 export function computeBufferSha256(buffer: Buffer): string {
