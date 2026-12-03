@@ -13,6 +13,10 @@ import {
   savePrivateDocumentBuffer,
 } from "@/lib/documents/storage";
 import { validateUploadedDocument } from "@/lib/documents/validator";
+import {
+  ensureDocumentFileDataColumn,
+  isPrismaMissingColumnError,
+} from "@/lib/documents/db-file";
 
 export async function GET(req: Request) {
   try {
@@ -215,55 +219,67 @@ export async function POST(req: Request) {
       const retentionExpiresAt = new Date();
       retentionExpiresAt.setUTCDate(retentionExpiresAt.getUTCDate() + limits.retentionDays);
 
-      const createdDoc = await prisma.$transaction(async (tx) => {
-        const doc = await tx.documentRecord.create({
-          data: {
-            userId: user.id,
-            originalFileName: file.name.slice(0, 180),
-            mimeType: validation.canonicalMimeType,
-            detectedFileType: validation.detectedType,
-            sizeBytes: buffer.length,
-            sha256Hash,
-            storageKey,
-            fileData: Uint8Array.from(buffer),
-            status: "UPLOADED",
-            pageCount: validation.estimatedPageCount,
-            retentionExpiresAt,
-          },
-          select: {
-            id: true,
-            userId: true,
-            originalFileName: true,
-            mimeType: true,
-            detectedFileType: true,
-            sizeBytes: true,
-            sha256Hash: true,
-            storageKey: true,
-            status: true,
-            extractionMethod: true,
-            extractionOutcome: true,
-            pageCount: true,
-            extractedCharCount: true,
-            rawTextPreview: true,
-            retentionExpiresAt: true,
-            errorCode: true,
-            errorMessage: true,
-            createdAt: true,
-            updatedAt: true,
-          },
+      const createDocRecord = async (includeFileData: boolean) =>
+        prisma.$transaction(async (tx) => {
+          const doc = await tx.documentRecord.create({
+            data: {
+              userId: user.id,
+              originalFileName: file.name.slice(0, 180),
+              mimeType: validation.canonicalMimeType,
+              detectedFileType: validation.detectedType,
+              sizeBytes: buffer.length,
+              sha256Hash,
+              storageKey,
+              ...(includeFileData ? { fileData: Uint8Array.from(buffer) } : {}),
+              status: "UPLOADED",
+              pageCount: validation.estimatedPageCount,
+              retentionExpiresAt,
+            },
+            select: {
+              id: true,
+              userId: true,
+              originalFileName: true,
+              mimeType: true,
+              detectedFileType: true,
+              sizeBytes: true,
+              sha256Hash: true,
+              storageKey: true,
+              status: true,
+              extractionMethod: true,
+              extractionOutcome: true,
+              pageCount: true,
+              extractedCharCount: true,
+              rawTextPreview: true,
+              retentionExpiresAt: true,
+              errorCode: true,
+              errorMessage: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          });
+
+          await tx.activityLog.create({
+            data: {
+              userId: user.id,
+              action: "DOCUMENT_UPLOADED",
+              message: `Uploaded private ${validation.detectedType} document`,
+              details: `Stored document ${doc.id} (${buffer.length} bytes).`,
+            },
+          });
+
+          return doc;
         });
 
-        await tx.activityLog.create({
-          data: {
-            userId: user.id,
-            action: "DOCUMENT_UPLOADED",
-            message: `Uploaded private ${validation.detectedType} document`,
-            details: `Stored document ${doc.id} (${buffer.length} bytes).`,
-          },
-        });
-
-        return doc;
-      });
+      let createdDoc;
+      try {
+        createdDoc = await createDocRecord(true);
+      } catch (createErr) {
+        if (!isPrismaMissingColumnError(createErr)) {
+          throw createErr;
+        }
+        const altered = await ensureDocumentFileDataColumn(prisma);
+        createdDoc = await createDocRecord(altered);
+      }
 
       if (autoProcess) {
         try {
@@ -303,6 +319,14 @@ export async function POST(req: Request) {
     );
   } catch (err) {
     console.error("Upload document API error:", err);
-    return NextResponse.json({ error: "Unable to upload document securely." }, { status: 500 });
+    const errCode = (err as { code?: string })?.code;
+    return NextResponse.json(
+      {
+        error: errCode
+          ? `Unable to upload document securely (${errCode}).`
+          : "Unable to upload document securely.",
+      },
+      { status: 500 }
+    );
   }
 }

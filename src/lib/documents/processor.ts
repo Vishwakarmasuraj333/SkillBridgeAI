@@ -4,6 +4,7 @@ import { runStructuredDocumentExtraction } from "./ai-extractor";
 import { extractDocumentContent, extractDeterministicFields } from "./extractor";
 import { assertValidDocumentTransition } from "./state-machine";
 import { deletePrivateDocumentFile, readPrivateDocumentBuffer } from "./storage";
+import { findDocumentForProcessingSafe } from "./db-file";
 import type { SupportedDocumentType } from "./validator";
 
 export async function processDocumentPipeline(params: {
@@ -12,9 +13,7 @@ export async function processDocumentPipeline(params: {
   idempotencyKey?: string;
 }) {
   const { documentId, userId } = params;
-  const doc = await prisma.documentRecord.findFirst({
-    where: { id: documentId, userId },
-  });
+  const doc = await findDocumentForProcessingSafe(prisma, documentId, userId);
   if (!doc) {
     throw new Error("DOCUMENT_NOT_FOUND");
   }

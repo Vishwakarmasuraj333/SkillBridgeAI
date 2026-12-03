@@ -8,6 +8,7 @@ import {
   readPrivateDocumentBuffer,
   sanitizeDownloadFilename,
 } from "@/lib/documents/storage";
+import { findDocumentForFileReadSafe } from "@/lib/documents/db-file";
 
 export async function GET(
   req: Request,
@@ -19,15 +20,7 @@ export async function GET(
   }
 
   const { id } = await params;
-  const document = await prisma.documentRecord.findFirst({
-    where: { id, userId: user.id },
-    select: {
-      storageKey: true,
-      fileData: true,
-      mimeType: true,
-      originalFileName: true,
-    },
-  });
+  const document = await findDocumentForFileReadSafe(prisma, id, user.id);
 
   if (!document) {
     return NextResponse.json({ error: "Document not found." }, { status: 404 });
