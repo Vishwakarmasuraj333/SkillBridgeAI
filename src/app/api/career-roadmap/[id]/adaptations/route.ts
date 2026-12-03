@@ -1,5 +1,6 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";

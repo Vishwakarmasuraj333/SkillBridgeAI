@@ -272,8 +272,8 @@ export function CareerPipelineDiagram({
             </span>
           </div>
           <svg
-            viewBox="0 0 880 120"
-            className="w-full min-w-[640px] h-auto select-none"
+            viewBox="0 0 960 124"
+            className="w-full min-w-[680px] h-auto select-none"
             role="img"
             aria-label="Career Roadmap synthesis architecture flow diagram from input sources to verified deliverables"
           >
@@ -287,51 +287,51 @@ export function CareerPipelineDiagram({
 
             {/* Animated Connecting Flow Paths */}
             <path
-              d="M 190 60 L 250 60"
+              d="M 218 62 L 254 62"
               stroke="url(#sbFlowGrad)"
               strokeWidth="2.5"
               fill="none"
               className="animate-flow-dash"
             />
-            <polygon points="247,55 256,60 247,65" fill="#10b981" />
+            <polygon points="251,57 260,62 251,67" fill="#10b981" />
 
             <path
-              d="M 430 60 L 490 60"
+              d="M 464 62 L 500 62"
               stroke="url(#sbFlowGrad)"
               strokeWidth="2.5"
               fill="none"
               className="animate-flow-dash"
             />
-            <polygon points="487,55 496,60 487,65" fill="#06b6d4" />
+            <polygon points="497,57 506,62 497,67" fill="#06b6d4" />
 
             <path
-              d="M 670 60 L 730 60"
+              d="M 710 62 L 746 62"
               stroke="url(#sbFlowGrad)"
               strokeWidth="2.5"
               fill="none"
               className="animate-flow-dash"
             />
-            <polygon points="727,55 736,60 727,65" fill="#8b5cf6" />
+            <polygon points="743,57 752,62 743,67" fill="#8b5cf6" />
 
             {/* Node 1 */}
             <g className="transition-transform duration-300 hover:opacity-95">
               <rect
-                x="10"
-                y="18"
-                width="180"
-                height="84"
+                x="12"
+                y="16"
+                width="206"
+                height="92"
                 rx="14"
                 className="fill-card stroke-emerald-500/45"
                 strokeWidth="1.5"
               />
-              <circle cx="34" cy="42" r="9" className="fill-emerald-500/20 stroke-emerald-500" strokeWidth="1.5" />
-              <text x="50" y="46" className="fill-foreground text-[12px] font-bold">
+              <circle cx="34" cy="40" r="8" className="fill-emerald-500/20 stroke-emerald-500" strokeWidth="1.5" />
+              <text x="50" y="44" className="fill-foreground text-[12px] font-bold">
                 1. Evidence Inputs
               </text>
-              <text x="24" y="68" className="fill-muted-foreground text-[10px]">
+              <text x="26" y="68" className="fill-muted-foreground text-[11px]">
                 Resume • GitHub Scans
               </text>
-              <text x="24" y="84" className="fill-muted-foreground text-[10px]">
+              <text x="26" y="88" className="fill-muted-foreground text-[11px]">
                 Verified Skill Assessments
               </text>
             </g>
@@ -339,22 +339,22 @@ export function CareerPipelineDiagram({
             {/* Node 2 */}
             <g className="transition-transform duration-300 hover:opacity-95">
               <rect
-                x="256"
-                y="18"
-                width="174"
-                height="84"
+                x="260"
+                y="16"
+                width="204"
+                height="92"
                 rx="14"
                 className="fill-card stroke-cyan-500/45"
                 strokeWidth="1.5"
               />
-              <circle cx="280" cy="42" r="9" className="fill-cyan-500/20 stroke-cyan-500" strokeWidth="1.5" />
-              <text x="296" y="46" className="fill-foreground text-[12px] font-bold">
+              <circle cx="282" cy="40" r="8" className="fill-cyan-500/20 stroke-cyan-500" strokeWidth="1.5" />
+              <text x="298" y="44" className="fill-foreground text-[12px] font-bold">
                 2. Prerequisite DAG
               </text>
-              <text x="270" y="68" className="fill-muted-foreground text-[10px]">
+              <text x="274" y="68" className="fill-muted-foreground text-[11px]">
                 Topological Dependency Sort
               </text>
-              <text x="270" y="84" className="fill-muted-foreground text-[10px]">
+              <text x="274" y="88" className="fill-muted-foreground text-[11px]">
                 Gap Severity Prioritization
               </text>
             </g>
@@ -362,46 +362,46 @@ export function CareerPipelineDiagram({
             {/* Node 3 */}
             <g className="transition-transform duration-300 hover:opacity-95">
               <rect
-                x="496"
-                y="18"
-                width="174"
-                height="84"
+                x="506"
+                y="16"
+                width="204"
+                height="92"
                 rx="14"
                 className="fill-card stroke-violet-500/45"
                 strokeWidth="1.5"
               />
-              <circle cx="520" cy="42" r="9" className="fill-violet-500/20 stroke-violet-500" strokeWidth="1.5" />
-              <text x="536" y="46" className="fill-foreground text-[12px] font-bold">
+              <circle cx="528" cy="40" r="8" className="fill-violet-500/20 stroke-violet-500" strokeWidth="1.5" />
+              <text x="544" y="44" className="fill-foreground text-[12px] font-bold">
                 3. AI Sprint Planner
               </text>
-              <text x="510" y="68" className="fill-muted-foreground text-[10px]">
-                {weeklyHoursBudget} hrs/wk Pacing Calibration
+              <text x="520" y="68" className="fill-muted-foreground text-[11px]">
+                {weeklyHoursBudget} hrs/wk Pace Calibration
               </text>
-              <text x="510" y="84" className="fill-muted-foreground text-[10px]">
-                Custom Projects + Viva Drills
+              <text x="520" y="88" className="fill-muted-foreground text-[11px]">
+                Projects &amp; Viva Drills
               </text>
             </g>
 
             {/* Node 4 */}
             <g className="transition-transform duration-300 hover:opacity-95">
               <rect
-                x="736"
-                y="18"
-                width="134"
-                height="84"
+                x="752"
+                y="16"
+                width="196"
+                height="92"
                 rx="14"
                 className="fill-card stroke-amber-500/45"
                 strokeWidth="1.5"
               />
-              <circle cx="760" cy="42" r="9" className="fill-amber-500/20 stroke-amber-500" strokeWidth="1.5" />
-              <text x="776" y="46" className="fill-foreground text-[12px] font-bold">
+              <circle cx="774" cy="40" r="8" className="fill-amber-500/20 stroke-amber-500" strokeWidth="1.5" />
+              <text x="790" y="44" className="fill-foreground text-[12px] font-bold">
                 4. Ship &amp; Track
               </text>
-              <text x="750" y="68" className="fill-muted-foreground text-[10px]">
-                Checklists &amp; Notes
+              <text x="766" y="68" className="fill-muted-foreground text-[11px]">
+                Milestones &amp; Task Notes
               </text>
-              <text x="750" y="84" className="fill-muted-foreground text-[10px]">
-                PDF / CSV Export
+              <text x="766" y="88" className="fill-muted-foreground text-[11px]">
+                PDF &amp; CSV Export
               </text>
             </g>
           </svg>

@@ -398,13 +398,21 @@ Rules:
 - Never invent fake course titles, certifications, or URLs.
 - Tailor explanations strictly to the provided gaps and constraints.`;
 
+    const aiDeadlineAt = Date.now() + 14000;
     for (let attempt = 0; attempt < 2; attempt++) {
+      const remainingMs = aiDeadlineAt - Date.now();
+      if (remainingMs < 2500) break;
       try {
         const activeInstruction =
           attempt === 0
             ? systemInstruction
             : `${systemInstruction}\nCRITICAL: Previous output was not valid JSON. Return strictly valid RFC 8259 JSON with no markdown fences.`;
-        const aiRes = await generateJSONWithAI(prompt, activeInstruction);
+        const aiRes = await Promise.race([
+          generateJSONWithAI(prompt, activeInstruction),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Roadmap AI enrichment timeout")), remainingMs)
+          ),
+        ]);
         aiModel = aiRes.model;
         aiProvider = aiRes.provider;
 
@@ -414,13 +422,16 @@ Rules:
         }
         break;
       } catch (aiErr) {
-        if (attempt === 1) {
+        const msg = aiErr instanceof Error ? aiErr.message : String(aiErr);
+        const timedOut = msg.toLowerCase().includes("timeout");
+        if (attempt === 1 || timedOut) {
           console.warn(
             "[CareerRoadmap] Gemini enrichment fallback to deterministic skeleton:",
-            aiErr instanceof Error ? aiErr.message : String(aiErr)
+            msg
           );
           aiData = null;
           aiUsed = false;
+          if (timedOut) break;
         }
       }
     }
