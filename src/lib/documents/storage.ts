@@ -31,7 +31,7 @@ export function getDocumentStorageRoot(): string {
   const configured = process.env.DOCUMENT_STORAGE_DIR?.trim() || ".storage/documents";
   return path.isAbsolute(configured)
     ? path.resolve(configured)
-    : path.resolve(process.cwd(), configured);
+    : path.resolve(/*turbopackIgnore: true*/ process.cwd(), configured);
 }
 
 export function createRandomizedStorageKey(ext: string): string {

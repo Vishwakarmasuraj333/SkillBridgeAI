@@ -58,3 +58,4 @@ ml-service/.pytest_cache/
 
 # private local document uploads
 /.storage/
+/reports/
