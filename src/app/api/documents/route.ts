@@ -205,7 +205,11 @@ export async function POST(req: Request) {
       }
 
       const storageKey = createRandomizedStorageKey(validation.extension);
-      await savePrivateDocumentBuffer(storageKey, buffer);
+      try {
+        await savePrivateDocumentBuffer(storageKey, buffer);
+      } catch (diskErr) {
+        console.warn("Primary & tmp disk document write failed; continuing with DB storage:", diskErr);
+      }
       currentUsageBytes += buffer.length;
 
       const retentionExpiresAt = new Date();

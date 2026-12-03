@@ -76,10 +76,7 @@ export async function savePrivateDocumentBuffer(storageKey: string, buffer: Buff
     const root = getDocumentStorageRoot();
     await fs.mkdir(root, { recursive: true });
     await fs.writeFile(targetPath, buffer, { mode: 0o600 });
-  } catch (err) {
-    if (!isReadOnlyOrPermError(err)) {
-      throw err;
-    }
+  } catch {
     const tmpPath = resolveTmpStoragePath(storageKey);
     await fs.mkdir(path.dirname(tmpPath), { recursive: true });
     await fs.writeFile(tmpPath, buffer, { mode: 0o600 });
